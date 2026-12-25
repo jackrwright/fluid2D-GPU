@@ -18,10 +18,10 @@ typedef NS_ENUM(NSInteger, F2D_DISPLAY_CHOICE) {
 @property BOOL isFire, advectTemperature;
 @property F2D_DISPLAY_CHOICE displayChoice;
 
-- (instancetype)initWithDevice:(id<MTLDevice>)device error:(NSError **)error;
+- (nullable instancetype)initWithDevice:(id<MTLDevice>)device error:(NSError **)error;
 - (void)reset;
 - (void)drawInView:(MTKView *)view dt:(float)dt;
-- (BOOL)setBackgroundImage:(UIImage *)image error:(NSError **)error;
+- (BOOL)setBackgroundImage:(nullable UIImage *)image error:(NSError **)error;
 - (void)injectColorR:(float)r g:(float)g b:(float)b atX:(float)x y:(float)y withRadius:(float)radius;
 - (void)injectVelocityDX:(float)dx dy:(float)dy atX:(float)x y:(float)y withRadius:(float)radius;
 - (void)injectSmokeR:(float)r g:(float)g b:(float)b atX:(float)x y:(float)y withTemperature:(float)temp andRadius:(float)radius;

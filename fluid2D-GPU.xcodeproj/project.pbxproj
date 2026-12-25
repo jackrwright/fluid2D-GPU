@@ -46,6 +46,9 @@
 		2167E6AC16FB9D0700EBA3B9 /* present.vsh in Resources */ = {isa = PBXBuildFile; fileRef = 2167E6AB16FB9D0700EBA3B9 /* present.vsh */; };
 		218CCDAB30DE91E900476BEA /* MetalFluidShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDAA30DE91E900476BEA /* MetalFluidShaders.metal */; };
 		218CCDAE30DE921E00476BEA /* MetalFluid.mm in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDAD30DE921E00476BEA /* MetalFluid.mm */; };
+		218CCDB030DE9CA000476BEA /* FluidApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDAF30DE9CA000476BEA /* FluidApp.swift */; };
+		218CCDB230DE9CBB00476BEA /* FluidContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDB130DE9CBB00476BEA /* FluidContentView.swift */; };
+		218CCDB430DE9CD200476BEA /* FluidCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDB330DE9CD200476BEA /* FluidCanvas.swift */; };
 		2193D7F116FA84B5007BA1BC /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2193D7F016FA84B5007BA1BC /* UIKit.framework */; };
 		2193D7F316FA84B5007BA1BC /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2193D7F216FA84B5007BA1BC /* Foundation.framework */; };
 		2193D7F516FA84B5007BA1BC /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2193D7F416FA84B5007BA1BC /* CoreGraphics.framework */; };
@@ -108,7 +111,10 @@
 		2167E6AB16FB9D0700EBA3B9 /* present.vsh */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.glsl; path = present.vsh; sourceTree = "<group>"; };
 		218CCDAA30DE91E900476BEA /* MetalFluidShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = MetalFluidShaders.metal; sourceTree = "<group>"; };
 		218CCDAC30DE91F500476BEA /* MetalFluid.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MetalFluid.h; sourceTree = "<group>"; };
-		218CCDAD30DE921E00476BEA /* MetalFluid.mm */ = {isa = PBXFileReference; path = MetalFluid.mm; sourceTree = "<group>"; };
+		218CCDAD30DE921E00476BEA /* MetalFluid.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MetalFluid.mm; sourceTree = "<group>"; };
+		218CCDAF30DE9CA000476BEA /* FluidApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluidApp.swift; sourceTree = "<group>"; };
+		218CCDB130DE9CBB00476BEA /* FluidContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluidContentView.swift; sourceTree = "<group>"; };
+		218CCDB330DE9CD200476BEA /* FluidCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FluidCanvas.swift; sourceTree = "<group>"; };
 		2193D7ED16FA84B5007BA1BC /* fluid2D-GPU.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "fluid2D-GPU.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2193D7F016FA84B5007BA1BC /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		2193D7F216FA84B5007BA1BC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -223,6 +229,9 @@
 				2193D7EE16FA84B5007BA1BC /* Products */,
 				211869A430D98FAE004A41BD /* Assets.xcassets */,
 				211869A830D99FE1004A41BD /* fluid2D-GPU-Bridging-Header.h */,
+				218CCDAF30DE9CA000476BEA /* FluidApp.swift */,
+				218CCDB130DE9CBB00476BEA /* FluidContentView.swift */,
+				218CCDB330DE9CD200476BEA /* FluidCanvas.swift */,
 			);
 			sourceTree = "<group>";
 		};
@@ -386,12 +395,15 @@
 			files = (
 				2193D80116FA84B5007BA1BC /* main.m in Sources */,
 				2193D80516FA84B5007BA1BC /* AppDelegate.m in Sources */,
+				218CCDB030DE9CA000476BEA /* FluidApp.swift in Sources */,
 				211869AA30D99FE1004A41BD /* SceneDelegate.swift in Sources */,
 				218CCDAB30DE91E900476BEA /* MetalFluidShaders.metal in Sources */,
 				214DE2EC1E490746004B651D /* GradientView.mm in Sources */,
+				218CCDB430DE9CD200476BEA /* FluidCanvas.swift in Sources */,
 				214DE30E1E490761004B651D /* Fluid2DObject.mm in Sources */,
 				214DE2E91E490746004B651D /* ColorPickerController.mm in Sources */,
 				218CCDAE30DE921E00476BEA /* MetalFluid.mm in Sources */,
+				218CCDB230DE9CBB00476BEA /* FluidContentView.swift in Sources */,
 				2193D81216FA84B5007BA1BC /* ViewController.mm in Sources */,
 				2193D87616FA8DE7007BA1BC /* Finger.mm in Sources */,
 				2193D88216FA8FB2007BA1BC /* Shader.m in Sources */,
@@ -500,6 +512,10 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				DEVELOPMENT_TEAM = 7BATW2E53G;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					main.m,
+					SceneDelegate.swift,
+				);
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "fluid2D-GPU/fluid2D-GPU-Prefix.pch";
 				HEADER_SEARCH_PATHS = (
@@ -530,6 +546,10 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				DEVELOPMENT_TEAM = 7BATW2E53G;
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					main.m,
+					SceneDelegate.swift,
+				);
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "fluid2D-GPU/fluid2D-GPU-Prefix.pch";
 				HEADER_SEARCH_PATHS = (

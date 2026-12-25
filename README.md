@@ -1,8 +1,9 @@
 # fluid2D-GPU
 This iOS experiment implements a GPU-based fluid simulation with Metal and MetalKit.
-The existing UIKit controls drive Metal compute passes for advection, vorticity,
-pressure projection, and rendering. The original OpenGL implementation remains
-in the repository for reference.
+The SwiftUI interface drives Metal compute passes for advection, vorticity,
+pressure projection, and rendering. The original UIKit and OpenGL implementations
+remain in the repository for reference. Diffusion and viscosity controls are
+retained, but are not implemented by the current simulation.
 
 Disclaimer: This is not an example of good iOS app, but that wasn't the point :)
 
