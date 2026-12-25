@@ -78,7 +78,7 @@ final class FluidSettings {
         guard FileManager.default.fileExists(atPath: archiveURL.path()) else { return }
         do {
             let data = try Data(contentsOf: archiveURL)
-            guard let image = try NSKeyedUnarchiver.unarchiveTopLevelObjectWithData(data) as? UIImage else {
+            guard let image = try NSKeyedUnarchiver.unarchivedObject(ofClass: UIImage.self, from: data) else {
                 error = String(localized: "The saved background could not be opened.")
                 return
             }
