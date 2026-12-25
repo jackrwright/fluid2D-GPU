@@ -8,7 +8,6 @@
 
 #import "ViewController.h"
 #import "Finger.h"
-#import "glUtil.h"
 
 #define RANDOM_FLOAT() ((float)random() / (float)INT32_MAX)
 #define RANDOM_FLOAT_BETWEEN(MIN,MAX) ((RANDOM_FLOAT() * ((MAX)-(MIN))) + MIN)
@@ -27,6 +26,7 @@ static NSInteger userMedium;
 
 static int mouse_down[3];
 static int win_x, win_y;
+static float Dt;
 
 typedef struct {
 	CGFloat r;
@@ -37,15 +37,12 @@ typedef struct {
 static COLOR source;
 
 @interface ViewController () {
-	Fluid2DObject		*_theFluidObject;
+	MetalFluid			*_theFluidObject;
 	int					_frameRate;
-	Shader				*_presentShader;
-    GLKMatrix4			_modelViewProjectionMatrix;
+    CFTimeInterval _lastFrameTime;
 	
 }
 
-@property (strong, nonatomic) EAGLContext *context;
-@property (strong, nonatomic) GLKTextureInfo *backgroundTexInfo;
 @property (strong, nonatomic) UIImage *backgroundImage;
 
 @end
@@ -81,17 +78,19 @@ static COLOR source;
 
 	_touchesInProgress = [[NSMutableDictionary alloc] init];
 
-    self.context = [[EAGLContext alloc] initWithAPI:kEAGLRenderingAPIOpenGLES2];
-	
-    if (!self.context) {
-        NSLog(@"Failed to create ES context");
+    MTKView *view = (MTKView *)self.view;
+    view.device = MTLCreateSystemDefaultDevice();
+    view.preferredFramesPerSecond = _frameRate;
+    view.delegate = self;
+    NSError *error = nil;
+    if (view.device) {
+        _theFluidObject = [[MetalFluid alloc] initWithDevice:view.device error:&error];
     }
-    
-    GLKView *view = (GLKView *)self.view;
-    view.context = self.context;
-    view.drawableDepthFormat = GLKViewDrawableDepthFormat24;
-	
-	self.preferredFramesPerSecond = _frameRate;
+    if (!_theFluidObject) {
+        NSLog(@"Could not initialize Metal simulation: %@", error);
+        view.paused = YES;
+    }
+    _theFluidObject.delegate = self;
 	
 	// set the default color
 	source.r = 1.0f;
@@ -139,10 +138,6 @@ static COLOR source;
 	// default to Blend
 	[self.blendMode setSelectedSegmentIndex:userBlendMode];
 	
-    [EAGLContext setCurrentContext:self.context];
-    
-	[self setupGL];
-	
 	[self.medium setSelectedSegmentIndex:userMedium];
 	[self changeMediumTo:userMedium];
 	
@@ -171,33 +166,6 @@ static COLOR source;
 }
 
 
-- (void)dealloc
-{    
-    [self tearDownGL];
-    
-    if ([EAGLContext currentContext] == self.context) {
-        [EAGLContext setCurrentContext:nil];
-    }
-}
-
-- (void)didReceiveMemoryWarning
-{
-    [super didReceiveMemoryWarning];
-
-    if ([self isViewLoaded] && ([[self view] window] == nil)) {
-        self.view = nil;
-        
-        [self tearDownGL];
-        
-        if ([EAGLContext currentContext] == self.context) {
-            [EAGLContext setCurrentContext:nil];
-        }
-        self.context = nil;
-    }
-
-    // Dispose of any resources that can be recreated.
-}
-
 - (NSString *) itemArchivePath
 {
 	NSArray *documentDirectories = NSSearchPathForDirectoriesInDomains( NSDocumentDirectory, NSUserDomainMask, YES);
@@ -220,53 +188,6 @@ static COLOR source;
 
 
 #pragma mark -
-
-static GLfloat sim_uvCoords[8];
-
-- (void)setupGL
-{
-	GLKMatrix4 projectionMatrix = GLKMatrix4MakeOrtho(0, 1, 0, 1, -1, 1);
-    GLKMatrix4 modelViewMatrix = GLKMatrix4Identity;
-    _modelViewProjectionMatrix = GLKMatrix4Multiply(projectionMatrix, modelViewMatrix);
-
-	NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile:[[NSBundle mainBundle] pathForResource:@"present" ofType:@"plist"]];
-	_presentShader = [[Shader alloc] initWithShaderSettings:dict];
-
-	
-	_theFluidObject = [[Fluid2DObject alloc] initWithDim:theN];
-	if (_theFluidObject == nil) {
-		NSLog(@"Could not create Fluid Object!");
-		exit(1);
-	}
-
-	_theFluidObject.gravity = GLKVector2Make(0.0, 1.0);	// normalized velocity vector
-
-	_theFluidObject.delegate = self;
-	
-	float _pixelWidth = 1.0 / (float)theN;
-
-	float _sMin = _pixelWidth;
-	float _sMax = 1.0 - _pixelWidth;
-	float _tMin = _pixelWidth;
-	float _tMax = 1.0 - _pixelWidth;
-
-	sim_uvCoords[0] = _sMin;
-	sim_uvCoords[1] = _tMin;
-	sim_uvCoords[2] = _sMax;
-	sim_uvCoords[3] = _tMin;
-	sim_uvCoords[4] = _sMin;
-	sim_uvCoords[5] = _tMax;
-	sim_uvCoords[6] = _sMax;
-	sim_uvCoords[7] = _tMax;
-
-} // setupGL
-
-
-- (void)tearDownGL
-{
-    [EAGLContext setCurrentContext:self.context];
-    
-}
 
 #pragma mark - User interaction methods
 
@@ -497,6 +418,7 @@ static GLfloat sim_uvCoords[8];
 - (void) startSimulation
 {
 	simulating = true;
+    _lastFrameTime = 0;
 }
 
 - (void)stopSimulation
@@ -849,18 +771,11 @@ static GLfloat sim_uvCoords[8];
 	[self.backgroundImage drawInRect:projectRect];
 	
 	UIImage *fixedImage = UIGraphicsGetImageFromCurrentImageContext();
-	
-	
-	// create a texture from the image, flipping y...
-	
-	NSDictionary *options = [NSDictionary dictionaryWithObject:[NSNumber numberWithBool:YES]
-                                                        forKey:GLKTextureLoaderOriginBottomLeft];
-	
-	if (self.backgroundTexInfo) {
-		self.backgroundTexInfo = nil;
-	}
-	
-	self.backgroundTexInfo = [GLKTextureLoader textureWithCGImage:[fixedImage CGImage] options:options error:nil];
+    UIGraphicsEndImageContext();
+    NSError *error = nil;
+    if (![_theFluidObject setBackgroundImage:fixedImage error:&error]) {
+        NSLog(@"Could not load background image: %@", error);
+    }
 	
 } // createTextureFromImage
 
@@ -911,7 +826,7 @@ static GLfloat sim_uvCoords[8];
 
 - (void) clearBackgroundImage
 {
-	self.backgroundTexInfo = nil;
+	[_theFluidObject setBackgroundImage:nil error:nil];
 	self.backgroundImage = nil;
 }
 
@@ -953,85 +868,22 @@ static GLfloat sim_uvCoords[8];
 }
 
 
-#pragma mark - GLKView and GLKViewController delegate methods
+#pragma mark - MTKViewDelegate
 
-static float Dt;
-
-- (void)update
+- (void)mtkView:(MTKView *)view drawableSizeWillChange:(CGSize)size
 {
-	if (!simulating) {
-		return;
-	}
-    
-	Dt = self.timeSinceLastUpdate;
-	
-	float interp = Dt * self.preferredFramesPerSecond;
-
-	float maxFramesMissed = 5.0;
-	
-	if (Dt < 0.f || interp > maxFramesMissed) {
-		Dt = 1.0 / self.preferredFramesPerSecond;
-//		interp = Dt * self.preferredFramesPerSecond;
-	}
-	
-	[_theFluidObject updateWithDt:Dt];
+    displayScale = view.contentScaleFactor;
+    win_x = win_y = (int)MIN(size.width, size.height);
 }
 
-const GLfloat square_vertices[] = {
-	0.000, 0.000, 0.000,
-	1.0, 0.000, 0.000,
-	0.000, 1.0, 0.000,
-	1.0, 1.0, 0.000,
-};
-
-//const GLfloat square_uvCoords[] = {
-//    0.0, 0.0,
-//    1.0, 0.0,
-//    0.0, 1.0,
-//    1.0, 1.0,
-//};
-
-- (void)glkView:(GLKView *)view drawInRect:(CGRect)rect
+- (void)drawInMTKView:(MTKView *)view
 {
-	// rebind the view’s framebuffer object to OpenGL ES
-	GLKView *theView = (GLKView *)self.view;
-	[theView bindDrawable];
-	
-//    glClearColor(0.65f, 0.65f, 0.65f, 1.0f);
-	glClearColor(38.0/255.0, 39.0/255.0, 43.0/255.0, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    
-	[_presentShader useShader];
-	
-    glUniformMatrix4fv([_presentShader uniformLocation:@"modelViewProjectionMatrix"], 1, 0, _modelViewProjectionMatrix.m);
-	
-	GLuint vertexAttrib = [_presentShader attributeHandle:@"position"];
-	glEnableVertexAttribArray(vertexAttrib);
-	glVertexAttribPointer(vertexAttrib, 3, GL_FLOAT, 0, 0, &square_vertices[0]);
-	
-	GLuint textureAttrib = [_presentShader attributeHandle:@"inTexCoord"];
-	glEnableVertexAttribArray(textureAttrib);
-//	glVertexAttribPointer(textureAttrib, 2, GL_FLOAT, 0, 0, &square_uvCoords[0]);
-	glVertexAttribPointer(textureAttrib, 2, GL_FLOAT, 0, 0, &sim_uvCoords[0]);		// no border
-	
-	// bind the display texture to unit 0
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, _theFluidObject.displayTexture);
-	glUniform1i([_presentShader uniformLocation:@"texture"], 0);
-	
-	// bind the background texture to unit 1
-	glActiveTexture(GL_TEXTURE1);
-	glBindTexture(GL_TEXTURE_2D, self.backgroundTexInfo.name);
-	glUniform1i([_presentShader uniformLocation:@"background"], 1);
-	
-	// draw the quad.
-	// Since the display texture is specified to have linear sampling,
-	// the output image will be filtered.
-	glViewport(0, 0, win_x, win_y);
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-	
-	GetGLError();
-	
+    if (!simulating) return;
+    CFTimeInterval now = CACurrentMediaTime();
+    Dt = _lastFrameTime == 0 ? 1.0f / _frameRate : now - _lastFrameTime;
+    _lastFrameTime = now;
+    if (Dt <= 0 || Dt * _frameRate > 5.0) Dt = 1.0f / _frameRate;
+    [_theFluidObject drawInView:view dt:Dt];
 }
 
 

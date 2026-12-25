@@ -1,5 +1,8 @@
 # fluid2D-GPU
-This was an experiment to implement a GPU based fluid simulation on iOS. It's written Objective-C using the older GLKit API.
+This iOS experiment implements a GPU-based fluid simulation with Metal and MetalKit.
+The existing UIKit controls drive Metal compute passes for advection, vorticity,
+pressure projection, and rendering. The original OpenGL implementation remains
+in the repository for reference.
 
 Disclaimer: This is not an example of good iOS app, but that wasn't the point :)
 

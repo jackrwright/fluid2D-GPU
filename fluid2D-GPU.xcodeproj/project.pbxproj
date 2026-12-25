@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		211869A530D99327004A41BD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 211869A430D98FAE004A41BD /* Assets.xcassets */; };
+		211869A730D9935A004A41BD /* Launch Screen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 211869A630D9935A004A41BD /* Launch Screen.storyboard */; };
+		211869AA30D99FE1004A41BD /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 211869A930D99FE1004A41BD /* SceneDelegate.swift */; };
 		214DE2DA1E48FD68004B651D /* fluid2D-GPU.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 214DE2D91E48FD68004B651D /* fluid2D-GPU.xcassets */; };
 		214DE2E91E490746004B651D /* ColorPickerController.mm in Sources */ = {isa = PBXBuildFile; fileRef = 214DE2E11E490746004B651D /* ColorPickerController.mm */; };
 		214DE2EA1E490746004B651D /* CrosshairSelector.png in Resources */ = {isa = PBXBuildFile; fileRef = 214DE2E21E490746004B651D /* CrosshairSelector.png */; };
@@ -32,8 +35,6 @@
 		214DE31B1E490761004B651D /* jacobi.plist in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3021E490761004B651D /* jacobi.plist */; };
 		214DE31C1E490761004B651D /* obstacles.fsh in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3031E490761004B651D /* obstacles.fsh */; };
 		214DE31D1E490761004B651D /* obstacles.plist in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3041E490761004B651D /* obstacles.plist */; };
-		214DE31E1E490761004B651D /* present.fsh in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3051E490761004B651D /* present.fsh */; };
-		214DE31F1E490761004B651D /* present.plist in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3061E490761004B651D /* present.plist */; };
 		214DE3201E490761004B651D /* splat.fsh in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3071E490761004B651D /* splat.fsh */; };
 		214DE3211E490761004B651D /* splat.plist in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3081E490761004B651D /* splat.plist */; };
 		214DE3221E490761004B651D /* vortForce.fsh in Resources */ = {isa = PBXBuildFile; fileRef = 214DE3091E490761004B651D /* vortForce.fsh */; };
@@ -43,6 +44,8 @@
 		2167E6A816FB9CF300EBA3B9 /* present.plist in Resources */ = {isa = PBXBuildFile; fileRef = 2167E6A616FB9CF300EBA3B9 /* present.plist */; };
 		2167E6A916FB9CF300EBA3B9 /* present.fsh in Resources */ = {isa = PBXBuildFile; fileRef = 2167E6A716FB9CF300EBA3B9 /* present.fsh */; };
 		2167E6AC16FB9D0700EBA3B9 /* present.vsh in Resources */ = {isa = PBXBuildFile; fileRef = 2167E6AB16FB9D0700EBA3B9 /* present.vsh */; };
+		218CCDAB30DE91E900476BEA /* MetalFluidShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDAA30DE91E900476BEA /* MetalFluidShaders.metal */; };
+		218CCDAE30DE921E00476BEA /* MetalFluid.mm in Sources */ = {isa = PBXBuildFile; fileRef = 218CCDAD30DE921E00476BEA /* MetalFluid.mm */; };
 		2193D7F116FA84B5007BA1BC /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2193D7F016FA84B5007BA1BC /* UIKit.framework */; };
 		2193D7F316FA84B5007BA1BC /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2193D7F216FA84B5007BA1BC /* Foundation.framework */; };
 		2193D7F516FA84B5007BA1BC /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 2193D7F416FA84B5007BA1BC /* CoreGraphics.framework */; };
@@ -59,6 +62,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		211869A430D98FAE004A41BD /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		211869A630D9935A004A41BD /* Launch Screen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = "Launch Screen.storyboard"; sourceTree = "<group>"; };
+		211869A830D99FE1004A41BD /* fluid2D-GPU-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "fluid2D-GPU-Bridging-Header.h"; sourceTree = "<group>"; };
+		211869A930D99FE1004A41BD /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		214DE2D91E48FD68004B651D /* fluid2D-GPU.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "fluid2D-GPU.xcassets"; sourceTree = SOURCE_ROOT; };
 		214DE2E01E490746004B651D /* ColorPickerController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ColorPickerController.h; sourceTree = "<group>"; };
 		214DE2E11E490746004B651D /* ColorPickerController.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = ColorPickerController.mm; sourceTree = "<group>"; };
@@ -99,6 +106,9 @@
 		2167E6A616FB9CF300EBA3B9 /* present.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = present.plist; sourceTree = "<group>"; };
 		2167E6A716FB9CF300EBA3B9 /* present.fsh */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.glsl; path = present.fsh; sourceTree = "<group>"; };
 		2167E6AB16FB9D0700EBA3B9 /* present.vsh */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.glsl; path = present.vsh; sourceTree = "<group>"; };
+		218CCDAA30DE91E900476BEA /* MetalFluidShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = MetalFluidShaders.metal; sourceTree = "<group>"; };
+		218CCDAC30DE91F500476BEA /* MetalFluid.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MetalFluid.h; sourceTree = "<group>"; };
+		218CCDAD30DE921E00476BEA /* MetalFluid.mm */ = {isa = PBXFileReference; path = MetalFluid.mm; sourceTree = "<group>"; };
 		2193D7ED16FA84B5007BA1BC /* fluid2D-GPU.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "fluid2D-GPU.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2193D7F016FA84B5007BA1BC /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		2193D7F216FA84B5007BA1BC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
@@ -163,6 +173,9 @@
 				214DE2F31E490761004B651D /* Fluid2DObject.mm */,
 				214DE2F41E490761004B651D /* half.h */,
 				214DE2F51E490761004B651D /* Shaders */,
+				218CCDAA30DE91E900476BEA /* MetalFluidShaders.metal */,
+				218CCDAC30DE91F500476BEA /* MetalFluid.h */,
+				218CCDAD30DE921E00476BEA /* MetalFluid.mm */,
 			);
 			path = Fluid2DObject;
 			sourceTree = "<group>";
@@ -200,12 +213,16 @@
 		2193D7E416FA84B5007BA1BC = {
 			isa = PBXGroup;
 			children = (
+				211869A930D99FE1004A41BD /* SceneDelegate.swift */,
+				211869A630D9935A004A41BD /* Launch Screen.storyboard */,
 				219A03351E491A8100064C37 /* README.md */,
 				2193D7FA16FA84B5007BA1BC /* fluid2D-GPU */,
 				214DE2DF1E490746004B651D /* Color Picker */,
 				214DE2F01E490761004B651D /* Fluid2DObject */,
 				2193D7EF16FA84B5007BA1BC /* Frameworks */,
 				2193D7EE16FA84B5007BA1BC /* Products */,
+				211869A430D98FAE004A41BD /* Assets.xcassets */,
+				211869A830D99FE1004A41BD /* fluid2D-GPU-Bridging-Header.h */,
 			);
 			sourceTree = "<group>";
 		};
@@ -294,6 +311,7 @@
 				TargetAttributes = {
 					2193D7EC16FA84B5007BA1BC = {
 						DevelopmentTeam = 7BATW2E53G;
+						LastSwiftMigration = 2730;
 					};
 				};
 			};
@@ -302,6 +320,7 @@
 			developmentRegion = English;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				English,
 				en,
 			);
 			mainGroup = 2193D7E416FA84B5007BA1BC;
@@ -323,11 +342,11 @@
 				214DE31C1E490761004B651D /* obstacles.fsh in Resources */,
 				214DE3171E490761004B651D /* divergence.plist in Resources */,
 				214DE3121E490761004B651D /* boundary.plist in Resources */,
+				211869A530D99327004A41BD /* Assets.xcassets in Resources */,
 				214DE30D1E490761004B651D /* fireTex1d.png in Resources */,
 				214DE3251E490761004B651D /* vorticity.plist in Resources */,
 				214DE3211E490761004B651D /* splat.plist in Resources */,
 				214DE31B1E490761004B651D /* jacobi.plist in Resources */,
-				214DE31E1E490761004B651D /* present.fsh in Resources */,
 				214DE2EB1E490746004B651D /* CrosshairSelector@2x.png in Resources */,
 				214DE31D1E490761004B651D /* obstacles.plist in Resources */,
 				214DE3161E490761004B651D /* divergence.fsh in Resources */,
@@ -336,7 +355,6 @@
 				214DE31A1E490761004B651D /* jacobi.fsh in Resources */,
 				214DE3101E490761004B651D /* advect.plist in Resources */,
 				214DE3231E490761004B651D /* vortForce.plist in Resources */,
-				214DE31F1E490761004B651D /* present.plist in Resources */,
 				214DE3181E490761004B651D /* gradient.fsh in Resources */,
 				214DE3131E490761004B651D /* display.fsh in Resources */,
 				214DE3151E490761004B651D /* display.vsh in Resources */,
@@ -350,6 +368,7 @@
 				2167E6A816FB9CF300EBA3B9 /* present.plist in Resources */,
 				214DE3111E490761004B651D /* boundary.fsh in Resources */,
 				2167E6A916FB9CF300EBA3B9 /* present.fsh in Resources */,
+				211869A730D9935A004A41BD /* Launch Screen.storyboard in Resources */,
 				214DE2ED1E490746004B651D /* HorizontalSelector.png in Resources */,
 				214DE2EF1E490746004B651D /* HueSaturationGradient.png in Resources */,
 				214DE3221E490761004B651D /* vortForce.fsh in Resources */,
@@ -367,9 +386,12 @@
 			files = (
 				2193D80116FA84B5007BA1BC /* main.m in Sources */,
 				2193D80516FA84B5007BA1BC /* AppDelegate.m in Sources */,
+				211869AA30D99FE1004A41BD /* SceneDelegate.swift in Sources */,
+				218CCDAB30DE91E900476BEA /* MetalFluidShaders.metal in Sources */,
 				214DE2EC1E490746004B651D /* GradientView.mm in Sources */,
 				214DE30E1E490761004B651D /* Fluid2DObject.mm in Sources */,
 				214DE2E91E490746004B651D /* ColorPickerController.mm in Sources */,
+				218CCDAE30DE921E00476BEA /* MetalFluid.mm in Sources */,
 				2193D81216FA84B5007BA1BC /* ViewController.mm in Sources */,
 				2193D87616FA8DE7007BA1BC /* Finger.mm in Sources */,
 				2193D88216FA8FB2007BA1BC /* Shader.m in Sources */,
@@ -474,8 +496,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				DEVELOPMENT_TEAM = 7BATW2E53G;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "fluid2D-GPU/fluid2D-GPU-Prefix.pch";
 				HEADER_SEARCH_PATHS = (
@@ -484,11 +508,15 @@
 					/Users/jwright/code/iPhone/SDKPackage_OGLES2/Tools,
 				);
 				INFOPLIST_FILE = "fluid2D-GPU/fluid2D-GPU-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LIBRARY_SEARCH_PATHS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.jackcraft.${PRODUCT_NAME:rfc1034identifier}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE = "";
-				TARGETED_DEVICE_FAMILY = 2;
+				SWIFT_OBJC_BRIDGING_HEADER = "fluid2D-GPU-Bridging-Header.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				WRAPPER_EXTENSION = app;
 			};
 			name = Debug;
@@ -498,8 +526,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME = LaunchImage;
+				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				DEVELOPMENT_TEAM = 7BATW2E53G;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "fluid2D-GPU/fluid2D-GPU-Prefix.pch";
 				HEADER_SEARCH_PATHS = (
@@ -508,11 +538,14 @@
 					/Users/jwright/code/iPhone/SDKPackage_OGLES2/Tools,
 				);
 				INFOPLIST_FILE = "fluid2D-GPU/fluid2D-GPU-Info.plist";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.6;
 				LIBRARY_SEARCH_PATHS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.jackcraft.${PRODUCT_NAME:rfc1034identifier}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE = "";
-				TARGETED_DEVICE_FAMILY = 2;
+				SWIFT_OBJC_BRIDGING_HEADER = "fluid2D-GPU-Bridging-Header.h";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				WRAPPER_EXTENSION = app;
 			};
 			name = Release;
