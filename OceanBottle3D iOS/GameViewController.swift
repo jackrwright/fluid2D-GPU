@@ -42,8 +42,9 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
 
         do {
             renderer = try Renderer(metalKitView: metalView)
-            addAppearanceControls(nextTo: instructions)
-            addSpeedControl(nextTo: instructions)
+            let zoomButton = addZoomButton(nextTo: instructions)
+            addAppearanceControls(nextTo: instructions, avoiding: zoomButton)
+            addSpeedControl(nextTo: instructions, below: zoomButton)
             let tap = UITapGestureRecognizer(target: self, action: #selector(toggleControls))
             tap.delegate = self
             tap.cancelsTouchesInView = false
@@ -235,7 +236,7 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         return stack
     }
 
-    private func addAppearanceControls(nextTo instructions: UIView) {
+    private func addAppearanceControls(nextTo instructions: UIView, avoiding zoomButton: UIView) {
         let cameraLabel = UILabel()
         cameraLabel.text = String(localized: "Live background", comment: "Label for the live camera background switch.")
         cameraLabel.font = .preferredFont(forTextStyle: .footnote)
@@ -298,8 +299,11 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         controlViews.append(stack)
         let preferredCenterY = stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor)
         preferredCenterY.priority = .defaultHigh
+        let preferredCameraTrailing = cameraStack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12)
+        preferredCameraTrailing.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            cameraStack.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            preferredCameraTrailing,
+            cameraStack.leftAnchor.constraint(greaterThanOrEqualTo: zoomButton.rightAnchor, constant: 12),
             cameraStack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
             cameraStack.widthAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.widthAnchor, multiplier: 0.4),
             cameraStack.leadingAnchor.constraint(greaterThanOrEqualTo: instructions.trailingAnchor, constant: 12),
@@ -329,7 +333,30 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         renderer?.updateWaterTransparency(sender.value)
     }
 
-    private func addSpeedControl(nextTo instructions: UIView) {
+    private func addZoomButton(nextTo instructions: UIView) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setImage(UIImage(systemName: "arrow.up.left.and.arrow.down.right"), for: .normal)
+        button.setImage(UIImage(systemName: "arrow.down.right.and.arrow.up.left"), for: .selected)
+        button.isSelected = true
+        updateZoomAccessibilityLabel(button)
+        button.tintColor = .white
+        button.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+        button.layer.cornerRadius = 8
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.addTarget(self, action: #selector(zoomChanged(_:)), for: .touchUpInside)
+        view.addSubview(button)
+        controlViews.append(button)
+        NSLayoutConstraint.activate([
+            button.leftAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leftAnchor, constant: 12),
+            button.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
+            button.widthAnchor.constraint(equalToConstant: 44),
+            button.heightAnchor.constraint(equalToConstant: 44),
+            instructions.leftAnchor.constraint(greaterThanOrEqualTo: button.rightAnchor, constant: 12)
+        ])
+        return button
+    }
+
+    private func addSpeedControl(nextTo instructions: UIView, below zoomButton: UIView) {
         let title = UILabel()
         title.text = String(localized: "Speed", comment: "Label for the liquid simulation speed slider.")
         title.font = .preferredFont(forTextStyle: .caption1)
@@ -348,21 +375,7 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         slider.addTarget(self, action: #selector(speedChanged(_:)), for: .valueChanged)
 
         let sliderContainer = verticalSliderContainer(for: slider)
-        let zoomButton = UIButton(type: .system)
-        zoomButton.setTitle(String(localized: "Fill screen", comment: "Button that enlarges the container to fill the screen."), for: .normal)
-        zoomButton.setTitle(String(localized: "Fit container", comment: "Button that shows the entire container again."), for: .selected)
-        zoomButton.isSelected = true
-        zoomButton.titleLabel?.font = .preferredFont(forTextStyle: .caption1)
-        zoomButton.titleLabel?.adjustsFontForContentSizeCategory = true
-        zoomButton.titleLabel?.numberOfLines = 0
-        zoomButton.titleLabel?.textAlignment = .center
-        zoomButton.tintColor = .white
-        zoomButton.backgroundColor = UIColor.white.withAlphaComponent(0.15)
-        zoomButton.layer.cornerRadius = 8
-        zoomButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        zoomButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        zoomButton.addTarget(self, action: #selector(zoomChanged(_:)), for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [title, sliderContainer, zoomButton])
+        let stack = UIStackView(arrangedSubviews: [title, sliderContainer])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 4
@@ -373,10 +386,12 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         controlViews.append(stack)
+        let preferredCenterY = stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor)
+        preferredCenterY.priority = .defaultHigh
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
-            stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
-            stack.topAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            preferredCenterY,
+            stack.topAnchor.constraint(greaterThanOrEqualTo: zoomButton.bottomAnchor, constant: 8),
             stack.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -8),
             instructions.leadingAnchor.constraint(greaterThanOrEqualTo: stack.trailingAnchor, constant: 12)
         ])
@@ -410,6 +425,13 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
     @objc private func zoomChanged(_ sender: UIButton) {
         sender.isSelected.toggle()
         renderer?.setFillsScreen(sender.isSelected)
+        updateZoomAccessibilityLabel(sender)
+    }
+
+    private func updateZoomAccessibilityLabel(_ button: UIButton) {
+        button.accessibilityLabel = button.isSelected
+            ? String(localized: "Fit container", comment: "Accessibility label for showing the entire container.")
+            : String(localized: "Fill screen", comment: "Accessibility label for enlarging the container to fill the screen.")
     }
 
     private func updateSpeedAccessibilityValue(_ slider: UISlider) {
