@@ -469,15 +469,13 @@ fragment float4 renderLiquid(float4 position [[position]],
     float2 screenUV = position.xy / size;
     float2 ndc = float2((position.x / size.y) * 2.0 - aspect, 1.0 - (position.y / size.y) * 2.0);
     float3 halfSize = float3(params.water.zw, 0.215);
+    bool expanded = params.water.y > 0.5;
     float3 eye = float3(0.0, 0.0, 1.38);
     float frontDistance = eye.z - halfSize.z;
     float cameraScale = max((halfSize.y + 0.07) / frontDistance,
                             (halfSize.x + 0.07) / (frontDistance * aspect));
-    if (params.water.y > 0.5) {
-        // Keep the screen corners inside the container's rounded front face.
-        float horizontalScale = (halfSize.x - 0.025) / (frontDistance * aspect);
-        float verticalScale = (halfSize.y - 0.025) / frontDistance;
-        cameraScale = min(cameraScale, min(horizontalScale, verticalScale));
+    if (expanded) {
+        cameraScale = halfSize.y / (eye.z + halfSize.z);
     }
     float3 ray = normalize(float3(ndc * cameraScale, -1.0));
 
@@ -535,27 +533,32 @@ fragment float4 renderLiquid(float4 position [[position]],
     if (waterHit) {
         float3 n = waterAtGlass ? glassNormal : liquidNormal(phi, waterPoint, halfSize);
         if (dot(n, ray) > 0.0) n = -n;
-        float3 throughWater = refract(ray, n, 1.0 / 1.333);
+        float3 throughWater = expanded && waterAtGlass ? ray : refract(ray, n, 1.0 / 1.333);
         float3 waterExit = waterPoint;
         float3 exitNormal = -n;
         float distanceInWater = 0.0;
         bool foundExit = false;
+        bool exitAtGlass = false;
         for (int i = 1; i <= 160; ++i) {
             float distance = float(i) * 0.006;
             float3 point = waterPoint + throughWater * distance;
-            if (bottleDistance(point, halfSize) >= -0.001 || sampleRenderPhi(phi, point, halfSize) <= 0.0) {
+            bool atGlass = bottleDistance(point, halfSize) >= -0.001;
+            if (atGlass || sampleRenderPhi(phi, point, halfSize) <= 0.0) {
                 waterExit = point;
-                exitNormal = bottleDistance(point, halfSize) >= -0.001 ? bottleNormal(point, halfSize) : liquidNormal(phi, point, halfSize);
+                exitNormal = atGlass ? bottleNormal(point, halfSize) : liquidNormal(phi, point, halfSize);
                 distanceInWater = distance;
                 foundExit = true;
+                exitAtGlass = atGlass;
                 break;
             }
         }
         float3 outgoing = foundExit ? refract(throughWater, -exitNormal, 1.333) : ray;
+        if (expanded && exitAtGlass) outgoing = throughWater;
         if (outgoing.z < -0.001) {
-            // Approximate the camera image as a plane behind the simulated container.
-            float planeDistance = (-0.5 - waterExit.z) / outgoing.z;
-            float3 backgroundPoint = waterExit + outgoing * max(planeDistance, 0.0);
+            // In expanded view the screen coincides with the far wall.
+            float backgroundZ = expanded ? -halfSize.z : -0.5;
+            float planeDistance = (backgroundZ - waterExit.z) / outgoing.z;
+            float3 backgroundPoint = waterExit + outgoing * (expanded ? planeDistance : max(planeDistance, 0.0));
             float2 projected = (backgroundPoint.xy - eye.xy) / (eye.z - backgroundPoint.z) / cameraScale;
             float2 refractedUV = float2((projected.x / aspect + 1.0) * 0.5, (1.0 - projected.y) * 0.5);
             interior = backgroundColor(camera, refractedUV, params);
@@ -565,24 +568,28 @@ fragment float4 renderLiquid(float4 position [[position]],
         float3 light = normalize(float3(-0.45, 0.8, 0.65));
         float opacity = 1.0 - clamp(params.water.x, 0.0, 1.0);
         if (params.viewport.w <= 0.0) opacity = mix(0.35, 1.0, opacity);
-        float illumination = 0.5 + 0.5 * max(dot(n, light), 0.0);
+        float illumination = expanded && waterAtGlass ? 0.75 : 0.5 + 0.5 * max(dot(n, light), 0.0);
         interior = mix(interior, float3(0.025, 0.34, 0.42) * illumination, opacity);
-        float3 halfVector = normalize(light - ray);
-        float specular = pow(max(dot(n, halfVector), 0.0), 56.0);
-        float fresnelWater = 0.02 + 0.98 * pow(1.0 - max(dot(n, -ray), 0.0), 5.0);
-        interior = mix(interior, float3(0.2, 0.45, 0.52), fresnelWater * 0.35);
-        interior += specular * float3(0.35, 0.45, 0.48);
+        if (!expanded) {
+            float3 halfVector = normalize(light - ray);
+            float specular = pow(max(dot(n, halfVector), 0.0), 56.0);
+            float fresnelWater = 0.02 + 0.98 * pow(1.0 - max(dot(n, -ray), 0.0), 5.0);
+            interior = mix(interior, float3(0.2, 0.45, 0.52), fresnelWater * 0.35);
+            interior += specular * float3(0.35, 0.45, 0.48);
+        }
     }
 
-    float3 lightDirection = normalize(float3(-0.55, 0.72, 0.65));
-    float fresnel = pow(1.0 - abs(dot(glassNormal, -ray)), 3.0);
-    float sideHighlight = exp(-pow((entryPoint.x + halfSize.x * (0.37 / 0.43)) / 0.018, 2.0)) * 0.45
-                        + exp(-pow((entryPoint.x - halfSize.x * (0.37 / 0.43)) / 0.014, 2.0)) * 0.34;
-    float glassSpecular = pow(max(dot(reflect(-lightDirection, glassNormal), -ray), 0.0), 32.0);
-    float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.45;
-    float3 glassTint = float3(0.28, 0.72, 0.81) * (fresnel * 0.38 + sideHighlight + rim + glassSpecular * 0.72);
-    float3 color = interior + glassTint;
-    float edgeGlow = smoothstep(0.6, 1.0, abs(glassNormal.x)) * 0.12;
-    color += edgeGlow * float3(0.18, 0.55, 0.68);
-    return float4(color, 1.0);
+    if (!expanded) {
+        float3 lightDirection = normalize(float3(-0.55, 0.72, 0.65));
+        float fresnel = pow(1.0 - abs(dot(glassNormal, -ray)), 3.0);
+        float sideHighlight = exp(-pow((entryPoint.x + halfSize.x * (0.37 / 0.43)) / 0.018, 2.0)) * 0.45
+                            + exp(-pow((entryPoint.x - halfSize.x * (0.37 / 0.43)) / 0.014, 2.0)) * 0.34;
+        float glassSpecular = pow(max(dot(reflect(-lightDirection, glassNormal), -ray), 0.0), 32.0);
+        float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.45;
+        float3 glassTint = float3(0.28, 0.72, 0.81) * (fresnel * 0.38 + sideHighlight + rim + glassSpecular * 0.72);
+        float edgeGlow = smoothstep(0.6, 1.0, abs(glassNormal.x)) * 0.12;
+        interior += glassTint;
+        interior += edgeGlow * float3(0.18, 0.55, 0.68);
+    }
+    return float4(interior, 1.0);
 }
