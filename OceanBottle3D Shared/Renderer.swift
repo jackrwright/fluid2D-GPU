@@ -52,8 +52,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     private let pressure: MTLTexture
     private let pressureScratch: MTLTexture
     private let divergence: MTLTexture
-    private let gravityLock = NSLock()
+    private let inputLock = NSLock()
     private var gravityDirection = SIMD3<Float>(0.0, -1.0, 0.0)
+    private var simulationSpeed: Float = 1.0
     private var lastFrameTime: CFTimeInterval = 0
     private var elapsedTime: Float = 0
     private var initialized = false
@@ -149,9 +150,15 @@ final class Renderer: NSObject, MTKViewDelegate {
     func updateGravityDirection(_ direction: SIMD3<Float>) {
         let length = simd_length(direction)
         guard length > 0.01 else { return }
-        gravityLock.lock()
+        inputLock.lock()
         gravityDirection = direction / length
-        gravityLock.unlock()
+        inputLock.unlock()
+    }
+
+    func updateSimulationSpeed(_ speed: Float) {
+        inputLock.lock()
+        simulationSpeed = speed
+        inputLock.unlock()
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
@@ -162,12 +169,14 @@ final class Renderer: NSObject, MTKViewDelegate {
               let commandBuffer = commandQueue.makeCommandBuffer() else { return }
 
         let now = CACurrentMediaTime()
-        let dt: Float = lastFrameTime == 0 ? 1.0 / 60.0 : Float(min(max(now - lastFrameTime, 1.0 / 120.0), 1.0 / 30.0))
+        let frameTime: Float = lastFrameTime == 0 ? 1.0 / 60.0 : Float(min(max(now - lastFrameTime, 1.0 / 120.0), 1.0 / 30.0))
         lastFrameTime = now
-        elapsedTime += dt
-        gravityLock.lock()
+        inputLock.lock()
         let gravity = gravityDirection
-        gravityLock.unlock()
+        let speed = simulationSpeed
+        inputLock.unlock()
+        let dt = frameTime * speed
+        elapsedTime += dt
 
         var parameters = SimulationParameters(
             dtCell: SIMD4<Float>(dt / 2, cellSize.x, cellSize.y, cellSize.z),
