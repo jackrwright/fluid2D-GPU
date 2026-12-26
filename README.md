@@ -1,14 +1,25 @@
 # fluid2D-GPU
-This iOS experiment implements a GPU-based fluid simulation with Metal and MetalKit.
-The SwiftUI interface drives Metal compute passes for advection, vorticity,
-pressure projection, and rendering. The original UIKit and OpenGL implementations
-remain in the repository for reference. Diffusion and viscosity controls are
-retained, but are not implemented by the current simulation.
 
-Disclaimer: This is not an example of good iOS app, but that wasn't the point :)
+This iOS experiment implements GPU-based fluid simulations with Metal and MetalKit. The original UIKit/OpenGL implementation remains in the repository for reference.
 
-References:
-* [GPU Gems, Chapter 38. "Fast Fluid Dynamics Simulation on the GPU"] (https://developer.nvidia.com/gpugems/GPUGems/gpugems_ch38.html)
-* [GPU Gems 3, Chapter 30. "Real-Time Simulation and Rendering of 3D Fluids"] (https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch30.html)
-* [Nguyen, D., R. Fedkiw, and H. W. Jensen. 2002. "Physically Based Modeling and Animation of Fire." In ACM Transactions on Graphics (Proceedings of SIGGRAPH 2002) 21(3).] (http://dl.acm.org/citation.cfm?id=566643)
-* [Jos Stam, 1999. "Real-Time Fluid Dynamics for Games"] (http://www.intpowertechcorp.com/GDC03.pdf)
+## OceanBottle
+
+The **OceanBottle** iPhone app uses a 2D Stable Fluids solver, an advected and reinitialized level set, volume correction, and spray/bubble particles to animate water in a bottle. Tilt input changes the effective gravity. It is a stylized 2D cross-section rather than a full 3D simulation.
+
+Select the **OceanBottle** scheme in Xcode and run it on an iPhone (iOS 17 or later). Select a development team and a unique bundle identifier for device signing. The simulator displays a level waterline when motion data is unavailable; use a physical iPhone to try tilt interaction.
+
+## OceanBottle3D iOS
+
+The separate **OceanBottle3D iOS** target replaces the template renderer with a 3D, GPU-based free-surface solver. It uses a 40×40×40 staggered velocity grid, semi-Lagrangian velocity and level-set advection, iterative pressure projection with an air-side zero-pressure boundary, and level-set reinitialization. GPU-managed positive and negative marker particles are advected near the interface and used for particle-level-set corrections; a grid-count correction limits volume drift. A signed-distance rectangular volume constrains the liquid, and a Metal ray marcher renders the implicit water surface and glass highlights. Core Motion supplies the changing gravity direction.
+
+This is an original, simplified Foster–Fedkiw-inspired implementation, not a verbatim reproduction of “Practical Animation of Liquids.” It simplifies particle reseeding, grid resolution, boundary treatment, and rendering, and the rectangular volume uses a stylized optical model. The simulator can verify rendering, but tilt interaction requires a physical iPhone.
+
+Select the **OceanBottle3D iOS** scheme to build and run the new target (iOS 17 or later). Configure a development team and a unique bundle identifier before device signing.
+
+## References
+
+* [GPU Gems, Chapter 38. “Fast Fluid Dynamics Simulation on the GPU”](https://developer.nvidia.com/gpugems/GPUGems/gpugems_ch38.html)
+* [GPU Gems 3, Chapter 30. “Real-Time Simulation and Rendering of 3D Fluids”](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch30.html)
+* [Foster, N., and R. Fedkiw. 2001. “Practical Animation of Liquids.” SIGGRAPH 2001.](https://doi.org/10.1145/383259.383261)
+* [Nguyen, D., R. Fedkiw, and H. W. Jensen. 2002. “Physically Based Modeling and Animation of Fire.” ACM Transactions on Graphics 21(3).](http://dl.acm.org/citation.cfm?id=566643)
+* [Jos Stam. 1999. “Real-Time Fluid Dynamics for Games.”](http://www.intpowertechcorp.com/GDC03.pdf)
