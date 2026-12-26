@@ -15,6 +15,7 @@ private struct RenderParameters {
     var viewport: SIMD4<Float>
     var gravityTime: SIMD4<Float>
     var water: SIMD4<Float>
+    var reflectionLight: SIMD4<Float>
 }
 
 private enum LiquidRendererError: Error, LocalizedError {
@@ -57,6 +58,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var cameraFrame: CVMetalTexture?
     private var cameraEnabled = false
     private var gravityDirection = SIMD3<Float>(0.0, -1.0, 0.0)
+    private var reflectionLightDirection = SIMD3<Float>(-0.55, 0.72, 0.65)
     private var simulationSpeed: Float = 1.0
     private var waterTransparency: Float = 0.65
     private var fillsScreen = true
@@ -162,11 +164,12 @@ final class Renderer: NSObject, MTKViewDelegate {
         metalKitView.delegate = self
     }
 
-    func updateGravityDirection(_ direction: SIMD3<Float>) {
+    func updateMotion(gravity direction: SIMD3<Float>, reflectionLight: SIMD3<Float>) {
         let length = simd_length(direction)
         guard length > 0.01 else { return }
         inputLock.lock()
         gravityDirection = direction / length
+        reflectionLightDirection = reflectionLight
         inputLock.unlock()
     }
 
@@ -220,6 +223,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         lastFrameTime = now
         inputLock.lock()
         let gravity = gravityDirection
+        let reflectionLight = reflectionLightDirection
         let speed = simulationSpeed
         let transparency = waterTransparency
         let zoomed = fillsScreen
@@ -302,7 +306,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         var renderParameters = RenderParameters(
             viewport: SIMD4<Float>(Float(drawableSize.width), Float(drawableSize.height), aspect, cameraAspect),
             gravityTime: SIMD4<Float>(gravity.x, gravity.y, gravity.z, elapsedTime),
-            water: SIMD4<Float>(transparency, zoomed ? 1 : 0, halfSize.x, halfSize.y)
+            water: SIMD4<Float>(transparency, zoomed ? 1 : 0, halfSize.x, halfSize.y),
+            reflectionLight: SIMD4<Float>(reflectionLight.x, reflectionLight.y, reflectionLight.z, 0)
         )
         renderEncoder.setFragmentBytes(&renderParameters, length: MemoryLayout<RenderParameters>.stride, index: 0)
         renderEncoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)

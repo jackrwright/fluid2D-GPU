@@ -12,10 +12,13 @@ struct RenderParams {
     float4 viewport;
     float4 gravityTime;
     float4 water;
+    float4 reflectionLight;
 };
 
 constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
 constexpr sampler nearestSampler(coord::normalized, address::clamp_to_edge, filter::nearest);
+constant float simulationBoundaryInset = 0.004;
+constant float bottleCornerRadius = 0.018;
 inline uint gridSize(constant SimParams &p) { return uint(p.domain.w); }
 inline float3 cellUV(uint3 id, uint n) { return (float3(id) + 0.5) / float(n); }
 inline float3 cellWorld(uint3 id, constant SimParams &p) {
@@ -35,10 +38,13 @@ inline float3 simulationHalfSize(constant SimParams &p) {
     return p.dtCell.yzw * p.domain.w * (0.215 / 0.48);
 }
 inline float bottleDistance(float3 point, float3 halfSize) {
-    return roundedBox(point, halfSize, 0.018);
+    return roundedBox(point, halfSize, bottleCornerRadius);
+}
+inline float simulationBoundaryDistance(float3 point, float3 halfSize) {
+    return bottleDistance(point, halfSize) + simulationBoundaryInset;
 }
 inline bool inBottle(float3 point, constant SimParams &p) {
-    return bottleDistance(point, simulationHalfSize(p)) < -0.004;
+    return simulationBoundaryDistance(point, simulationHalfSize(p)) < 0.0;
 }
 inline float phiAt(texture3d<float, access::sample> phi, uint3 id, uint n) {
     return phi.sample(nearestSampler, cellUV(id, n)).x;
@@ -440,6 +446,12 @@ inline float3 bottleNormal(float3 p, float3 halfSize) {
                        bottleDistance(p + float3(0, 0, e), halfSize) - bottleDistance(p - float3(0, 0, e), halfSize));
     return normalize(g);
 }
+inline float bottleEdge(float3 point, float3 halfSize) {
+    float3 gap = halfSize - simulationBoundaryInset - abs(point);
+    float secondGap = max(min(gap.x, gap.y), min(max(gap.x, gap.y), gap.z));
+    float edge = bottleCornerRadius - simulationBoundaryInset;
+    return 1.0 - smoothstep(edge - 0.002, edge + 0.005, secondGap);
+}
 inline float3 liquidNormal(texture3d<float, access::sample> phi, float3 p, float3 halfSize) {
     float e = 0.004;
     float3 g = float3(sampleRenderPhi(phi, p + float3(e, 0, 0), halfSize) - sampleRenderPhi(phi, p - float3(e, 0, 0), halfSize),
@@ -470,10 +482,11 @@ fragment float4 renderLiquid(float4 position [[position]],
     float2 ndc = float2((position.x / size.y) * 2.0 - aspect, 1.0 - (position.y / size.y) * 2.0);
     float3 halfSize = float3(params.water.zw, 0.215);
     bool expanded = params.water.y > 0.5;
+    float surfaceInset = expanded ? 0.0 : simulationBoundaryInset;
     float3 eye = float3(0.0, 0.0, 1.38);
-    float frontDistance = eye.z - halfSize.z;
-    float cameraScale = max((halfSize.y + 0.07) / frontDistance,
-                            (halfSize.x + 0.07) / (frontDistance * aspect));
+    float frontDistance = eye.z - (halfSize.z - surfaceInset);
+    float cameraScale = max((halfSize.y - surfaceInset + 0.07) / frontDistance,
+                            (halfSize.x - surfaceInset + 0.07) / (frontDistance * aspect));
     if (expanded) {
         cameraScale = halfSize.y / (eye.z + halfSize.z);
     }
@@ -482,7 +495,7 @@ fragment float4 renderLiquid(float4 position [[position]],
     float entry = -1.0;
     float t = 0.0;
     for (int i = 0; i < 100; ++i) {
-        float d = bottleDistance(eye + ray * t, halfSize);
+        float d = bottleDistance(eye + ray * t, halfSize) + surfaceInset;
         if (abs(d) < 0.0015) { entry = t; break; }
         t += max(d * 0.8, 0.002);
         if (t > 3.0) break;
@@ -495,9 +508,25 @@ fragment float4 renderLiquid(float4 position [[position]],
     float3 glassNormal = bottleNormal(entryPoint, halfSize);
     float exit = entry + 0.01;
     for (int i = 0; i < 100; ++i) {
-        if (bottleDistance(eye + ray * exit, halfSize) > 0.0015) break;
+        if (bottleDistance(eye + ray * exit, halfSize) + surfaceInset > 0.0015) break;
         exit += 0.006;
         if (exit > entry + 1.0) break;
+    }
+
+    float3 backGlass = float3(0.0);
+    if (!expanded) {
+        float inside = entry + 0.01;
+        if (bottleDistance(eye + ray * inside, halfSize) + surfaceInset < 0.0) {
+            float3 slabExit = (halfSize - sign(ray) * eye) / max(abs(ray), float3(0.000001));
+            float outside = min(slabExit.x, min(slabExit.y, slabExit.z)) + 0.001;
+            for (int i = 0; i < 10; ++i) {
+                float middle = 0.5 * (inside + outside);
+                if (bottleDistance(eye + ray * middle, halfSize) + surfaceInset < 0.0) inside = middle;
+                else outside = middle;
+            }
+            float3 exitPoint = eye + ray * (0.5 * (inside + outside));
+            backGlass = float3(0.48, 0.56, 0.58) * bottleEdge(exitPoint, halfSize) * 0.24;
+        }
     }
 
     bool waterHit = false;
@@ -529,7 +558,7 @@ fragment float4 renderLiquid(float4 position [[position]],
         }
     }
 
-    float3 interior = backgroundColor(camera, screenUV, params);
+    float3 interior = backgroundColor(camera, screenUV, params) + backGlass;
     if (waterHit) {
         float3 n = waterAtGlass ? glassNormal : liquidNormal(phi, waterPoint, halfSize);
         if (dot(n, ray) > 0.0) n = -n;
@@ -542,7 +571,7 @@ fragment float4 renderLiquid(float4 position [[position]],
         for (int i = 1; i <= 160; ++i) {
             float distance = float(i) * 0.006;
             float3 point = waterPoint + throughWater * distance;
-            bool atGlass = bottleDistance(point, halfSize) >= -0.001;
+            bool atGlass = bottleDistance(point, halfSize) + surfaceInset >= -0.001;
             if (atGlass || sampleRenderPhi(phi, point, halfSize) <= 0.0) {
                 waterExit = point;
                 exitNormal = atGlass ? bottleNormal(point, halfSize) : liquidNormal(phi, point, halfSize);
@@ -561,7 +590,7 @@ fragment float4 renderLiquid(float4 position [[position]],
             float3 backgroundPoint = waterExit + outgoing * (expanded ? planeDistance : max(planeDistance, 0.0));
             float2 projected = (backgroundPoint.xy - eye.xy) / (eye.z - backgroundPoint.z) / cameraScale;
             float2 refractedUV = float2((projected.x / aspect + 1.0) * 0.5, (1.0 - projected.y) * 0.5);
-            interior = backgroundColor(camera, refractedUV, params);
+            interior = backgroundColor(camera, refractedUV, params) + backGlass;
         }
         float3 transmission = exp(-float3(0.65, 0.12, 0.06) * distanceInWater);
         interior = interior * transmission + float3(0.025, 0.19, 0.23) * (1.0 - transmission);
@@ -580,16 +609,16 @@ fragment float4 renderLiquid(float4 position [[position]],
     }
 
     if (!expanded) {
-        float3 lightDirection = normalize(float3(-0.55, 0.72, 0.65));
+        float3 lightDirection = normalize(params.reflectionLight.xyz);
         float fresnel = pow(1.0 - abs(dot(glassNormal, -ray)), 3.0);
-        float sideHighlight = exp(-pow((entryPoint.x + halfSize.x * (0.37 / 0.43)) / 0.018, 2.0)) * 0.45
-                            + exp(-pow((entryPoint.x - halfSize.x * (0.37 / 0.43)) / 0.014, 2.0)) * 0.34;
-        float glassSpecular = pow(max(dot(reflect(-lightDirection, glassNormal), -ray), 0.0), 32.0);
-        float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.45;
-        float3 glassTint = float3(0.28, 0.72, 0.81) * (fresnel * 0.38 + sideHighlight + rim + glassSpecular * 0.72);
-        float edgeGlow = smoothstep(0.6, 1.0, abs(glassNormal.x)) * 0.12;
+        float reflectedLight = max(dot(reflect(ray, glassNormal), lightDirection), 0.0);
+        float glassSpecular = pow(reflectedLight, 32.0) * 0.72 + pow(reflectedLight, 8.0) * 0.45;
+        float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.20;
+        float frontEdge = bottleEdge(entryPoint, halfSize);
+        float3 glassTint = float3(0.54, 0.65, 0.68) * (fresnel * 0.38 + rim + glassSpecular + frontEdge * 0.22);
+        float edgeGlow = smoothstep(0.6, 1.0, abs(glassNormal.x)) * 0.04;
         interior += glassTint;
-        interior += edgeGlow * float3(0.18, 0.55, 0.68);
+        interior += edgeGlow * float3(0.48, 0.56, 0.58);
     }
     return float4(interior, 1.0);
 }

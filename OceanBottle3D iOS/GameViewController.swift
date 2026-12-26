@@ -3,6 +3,7 @@ import CoreMotion
 import CoreVideo
 import MetalKit
 import UIKit
+import simd
 
 final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
     private let motionManager = CMMotionManager()
@@ -14,6 +15,7 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
     private var controlViews: [UIView] = []
     private var instructionLabels: [UILabel] = []
     private var lockedInterfaceOrientation: UIInterfaceOrientation?
+    private var reflectionLightInReferenceFrame: SIMD3<Double>?
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
         switch lockedInterfaceOrientation {
@@ -141,7 +143,7 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
                 NSLog("OceanBottle3D motion update failed: %@", error.localizedDescription)
                 return
             }
-            guard let self, let gravity = motion?.gravity,
+            guard let self, let motion,
                   let scene = self.view.window?.windowScene else { return }
             let orientation: UIInterfaceOrientation
             if #available(iOS 26.0, *) {
@@ -149,8 +151,26 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
             } else {
                 orientation = scene.interfaceOrientation
             }
-            guard let direction = Self.gravityDirection(gravity, for: orientation) else { return }
-            self.renderer?.updateGravityDirection(direction)
+            guard let direction = Self.gravityDirection(motion.gravity, for: orientation) else { return }
+            let matrix = motion.attitude.rotationMatrix
+            let referenceToDevice = simd_double3x3(rows: [
+                SIMD3(matrix.m11, matrix.m12, matrix.m13),
+                SIMD3(matrix.m21, matrix.m22, matrix.m23),
+                SIMD3(matrix.m31, matrix.m32, matrix.m33)
+            ])
+            if self.reflectionLightInReferenceFrame == nil {
+                let initialLight = SIMD3<Double>(-0.55, 0.72, 0.65)
+                let deviceLight = orientation == .landscapeLeft
+                    ? SIMD3(-initialLight.y, initialLight.x, initialLight.z)
+                    : SIMD3(initialLight.y, -initialLight.x, initialLight.z)
+                self.reflectionLightInReferenceFrame = referenceToDevice.transpose * deviceLight
+            }
+            guard let referenceLight = self.reflectionLightInReferenceFrame else { return }
+            let deviceLight = referenceToDevice * referenceLight
+            let screenLight = orientation == .landscapeLeft
+                ? SIMD3(deviceLight.y, -deviceLight.x, deviceLight.z)
+                : SIMD3(-deviceLight.y, deviceLight.x, deviceLight.z)
+            self.renderer?.updateMotion(gravity: direction, reflectionLight: SIMD3<Float>(screenLight))
         }
     }
 
