@@ -50,6 +50,7 @@ final class Renderer: NSObject, MTKViewDelegate {
     private let levelSet: MTLTexture
     private let levelSetAdvected: MTLTexture
     private let levelSetScratch: MTLTexture
+    private let renderLevelSet: MTLTexture
     private let pressure: MTLTexture
     private let pressureScratch: MTLTexture
     private let divergence: MTLTexture
@@ -89,7 +90,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             "initializeFields", "resizeFields", "clearVolumeCounters", "advectVelocity", "extrapolateVelocity",
             "computeDivergence", "relaxPressure", "projectVelocity",
             "advectLevelSet", "advectSurfaceParticles", "correctLevelSetWithParticles",
-            "reinitializeLevelSet", "countVolume", "correctVolume"
+            "reinitializeLevelSet", "countVolume", "correctVolume", "smoothRenderLevelSet"
         ]
         var pipelines: [String: MTLComputePipelineState] = [:]
         for name in computeNames {
@@ -134,6 +135,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         self.levelSet = try makeTexture("Free-surface level set")
         self.levelSetAdvected = try makeTexture("Advected level set")
         self.levelSetScratch = try makeTexture("Level-set reinitialization")
+        self.renderLevelSet = try makeTexture("Smoothed render level set")
         self.pressure = try makeTexture("Fluid pressure")
         self.pressureScratch = try makeTexture("Pressure iteration")
         self.divergence = try makeTexture("Velocity divergence")
@@ -288,13 +290,19 @@ final class Renderer: NSObject, MTKViewDelegate {
             NSLog("OceanBottle3D simulation encoding failed: %@", error.localizedDescription)
             return
         }
+        do {
+            try encode("smoothRenderLevelSet", textures: [levelSet, renderLevelSet], parameters: parameters, commandBuffer: commandBuffer)
+        } catch {
+            NSLog("OceanBottle3D render level-set encoding failed: %@", error.localizedDescription)
+            return
+        }
 
         guard let renderEncoder = commandBuffer.makeRenderCommandEncoder(descriptor: renderPass) else {
             NSLog("OceanBottle3D could not create the render encoder.")
             return
         }
         renderEncoder.setRenderPipelineState(renderPipeline)
-        renderEncoder.setFragmentTexture(levelSet, index: 0)
+        renderEncoder.setFragmentTexture(renderLevelSet, index: 0)
         let cameraTexture = frame.flatMap { CVMetalTextureGetTexture($0) }
         renderEncoder.setFragmentTexture(cameraTexture ?? fallbackBackground, index: 1)
         if let frame {

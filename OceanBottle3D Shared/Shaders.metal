@@ -429,6 +429,22 @@ kernel void correctVolume(texture3d<float, access::sample> phiIn [[texture(0)]],
     phiOut.write(float4(value, 0.0, 0.0, 0.0), id);
 }
 
+kernel void smoothRenderLevelSet(texture3d<float, access::sample> phiIn [[texture(0)]],
+                                 texture3d<float, access::write> phiOut [[texture(1)]],
+                                 constant SimParams &p [[buffer(0)]],
+                                 uint3 id [[thread_position_in_grid]]) {
+    uint n = gridSize(p);
+    if (any(id >= n)) return;
+    float center = phiAt(phiIn, id, n);
+    float sum = center * 0.4;
+    for (uint axis = 0; axis < 3; ++axis) {
+        int3 offset = axisOffset(axis);
+        sum += 0.1 * phiAt(phiIn, clampCell(int3(id) - offset, n), n);
+        sum += 0.1 * phiAt(phiIn, clampCell(int3(id) + offset, n), n);
+    }
+    phiOut.write(float4(sum, 0.0, 0.0, 0.0), id);
+}
+
 vertex float4 screenVertex(uint vertexID [[vertex_id]]) {
     float2 positions[3] = {float2(-1.0, -1.0), float2(3.0, -1.0), float2(-1.0, 3.0)};
     return float4(positions[vertexID], 0.0, 1.0);
