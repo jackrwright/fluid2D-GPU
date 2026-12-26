@@ -11,6 +11,7 @@ struct SimParams {
 struct RenderParams {
     float4 viewport;
     float4 gravityTime;
+    float4 water;
 };
 
 constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
@@ -426,11 +427,25 @@ inline float3 liquidNormal(texture3d<float, access::sample> phi, float3 p) {
     return length(g) > 0.00001 ? -normalize(g) : float3(0.0, 1.0, 0.0);
 }
 
+inline float3 backgroundColor(texture2d<float, access::sample> camera, float2 uv,
+                              constant RenderParams &params) {
+    if (params.viewport.w <= 0.0) {
+        return mix(float3(0.015, 0.055, 0.075), float3(0.008, 0.025, 0.045), clamp(uv.y, 0.0, 1.0));
+    }
+    float aspect = params.viewport.z;
+    float cameraAspect = params.viewport.w;
+    float2 scale = cameraAspect > aspect ? float2(aspect / cameraAspect, 1.0)
+                                         : float2(1.0, cameraAspect / aspect);
+    return camera.sample(linearSampler, (uv - 0.5) * scale + 0.5).rgb;
+}
+
 fragment float4 renderLiquid(float4 position [[position]],
                              texture3d<float, access::sample> phi [[texture(0)]],
+                             texture2d<float, access::sample> camera [[texture(1)]],
                              constant RenderParams &params [[buffer(0)]]) {
     float2 size = params.viewport.xy;
     float aspect = params.viewport.z;
+    float2 screenUV = position.xy / size;
     float2 ndc = float2((position.x / size.y) * 2.0 - aspect, 1.0 - (position.y / size.y) * 2.0);
     float3 eye = float3(0.0, 0.035, 1.38);
     float3 ray = normalize(float3(ndc.x * 0.26, ndc.y * 0.26, -1.0));
@@ -444,8 +459,7 @@ fragment float4 renderLiquid(float4 position [[position]],
         if (t > 3.0) break;
     }
     if (entry < 0.0) {
-        float glow = 0.5 + 0.5 * ndc.y;
-        return float4(mix(float3(0.008, 0.025, 0.045), float3(0.015, 0.055, 0.075), glow), 1.0);
+        return float4(backgroundColor(camera, screenUV, params), 1.0);
     }
 
     float3 entryPoint = eye + ray * entry;
@@ -460,7 +474,8 @@ fragment float4 renderLiquid(float4 position [[position]],
     bool waterHit = false;
     float3 waterPoint = entryPoint + ray * 0.006;
     float phiPrevious = sampleRenderPhi(phi, waterPoint);
-    if (phiPrevious > 0.0) {
+    bool waterAtGlass = phiPrevious > 0.0;
+    if (waterAtGlass) {
         waterHit = true;
     } else {
         float marchT = entry + 0.008;
@@ -485,18 +500,47 @@ fragment float4 renderLiquid(float4 position [[position]],
         }
     }
 
-    float3 interior = float3(0.012, 0.055, 0.072);
+    float3 interior = backgroundColor(camera, screenUV, params);
     if (waterHit) {
-        float3 n = liquidNormal(phi, waterPoint);
+        float3 n = waterAtGlass ? glassNormal : liquidNormal(phi, waterPoint);
+        if (dot(n, ray) > 0.0) n = -n;
+        float3 throughWater = refract(ray, n, 1.0 / 1.333);
+        float3 waterExit = waterPoint;
+        float3 exitNormal = -n;
+        float distanceInWater = 0.0;
+        bool foundExit = false;
+        for (int i = 1; i <= 160; ++i) {
+            float distance = float(i) * 0.006;
+            float3 point = waterPoint + throughWater * distance;
+            if (bottleDistance(point) >= -0.001 || sampleRenderPhi(phi, point) <= 0.0) {
+                waterExit = point;
+                exitNormal = bottleDistance(point) >= -0.001 ? bottleNormal(point) : liquidNormal(phi, point);
+                distanceInWater = distance;
+                foundExit = true;
+                break;
+            }
+        }
+        float3 outgoing = foundExit ? refract(throughWater, -exitNormal, 1.333) : ray;
+        if (outgoing.z < -0.001) {
+            // Approximate the camera image as a plane behind the simulated container.
+            float planeDistance = (-0.5 - waterExit.z) / outgoing.z;
+            float3 backgroundPoint = waterExit + outgoing * max(planeDistance, 0.0);
+            float2 projected = (backgroundPoint.xy - eye.xy) / (eye.z - backgroundPoint.z) / 0.26;
+            float2 refractedUV = float2((projected.x / aspect + 1.0) * 0.5, (1.0 - projected.y) * 0.5);
+            interior = backgroundColor(camera, refractedUV, params);
+        }
+        float3 transmission = exp(-float3(0.65, 0.12, 0.06) * distanceInWater);
+        interior = interior * transmission + float3(0.025, 0.19, 0.23) * (1.0 - transmission);
         float3 light = normalize(float3(-0.45, 0.8, 0.65));
-        float diffuse = 0.28 + 0.72 * max(dot(n, light), 0.0);
-        float3 viewDirection = -ray;
-        float3 halfVector = normalize(light + viewDirection);
+        float opacity = 1.0 - clamp(params.water.x, 0.0, 1.0);
+        if (params.viewport.w <= 0.0) opacity = mix(0.35, 1.0, opacity);
+        float illumination = 0.5 + 0.5 * max(dot(n, light), 0.0);
+        interior = mix(interior, float3(0.025, 0.34, 0.42) * illumination, opacity);
+        float3 halfVector = normalize(light - ray);
         float specular = pow(max(dot(n, halfVector), 0.0), 56.0);
-        float ripple = 0.5 + 0.5 * sin(waterPoint.x * 72.0 + waterPoint.z * 49.0 + params.gravityTime.w * 1.1);
-        interior = float3(0.015, 0.34, 0.43) * diffuse + float3(0.04, 0.16, 0.19) * ripple * 0.16 + specular * float3(0.72, 0.92, 1.0);
-        float depth = clamp((0.23 - waterPoint.y) * 0.8, 0.0, 0.35);
-        interior = mix(interior, float3(0.008, 0.11, 0.17), depth);
+        float fresnelWater = 0.02 + 0.98 * pow(1.0 - max(dot(n, -ray), 0.0), 5.0);
+        interior = mix(interior, float3(0.2, 0.45, 0.52), fresnelWater * 0.35);
+        interior += specular * float3(0.35, 0.45, 0.48);
     }
 
     float3 lightDirection = normalize(float3(-0.55, 0.72, 0.65));

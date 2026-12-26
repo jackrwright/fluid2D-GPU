@@ -14,7 +14,7 @@ The separate **OceanBottle3D iOS** target replaces the template renderer with a 
 
 This is an original, simplified Foster–Fedkiw-inspired implementation, not a verbatim reproduction of “Practical Animation of Liquids.” It simplifies particle reseeding, grid resolution, boundary treatment, and rendering, and the rectangular volume uses a stylized optical model. The simulator can verify rendering, but tilt interaction requires a physical iPhone.
 
-Select the **OceanBottle3D iOS** scheme to build and run the new target (iOS 17 or later). The app runs in either landscape orientation, with gravity mapped to the screen and the light above the water. Use the speed slider to slow the simulation to one-third of its normal speed. Configure a development team and a unique bundle identifier before device signing.
+Select the **OceanBottle3D iOS** scheme to build and run the new target (iOS 17 or later). The app runs in either landscape orientation, with gravity mapped to the screen and the light above the water. Use the speed slider to slow the simulation to one-third of its normal speed and the transparency slider to adjust the water's appearance. Tap the simulation to hide or show the controls and titles. The optional live background is off by default; enabling it uses the rear camera with permission. The water refracts an approximation of the image on a plane behind the container. If the camera is unavailable or access is denied, the app uses a simulated background and makes the water more visible. Configure a development team and a unique bundle identifier before device signing.
 
 ## References
 

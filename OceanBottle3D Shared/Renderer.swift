@@ -1,3 +1,4 @@
+import CoreVideo
 import Foundation
 import MetalKit
 import QuartzCore
@@ -13,6 +14,7 @@ private struct SimulationParameters {
 private struct RenderParameters {
     var viewport: SIMD4<Float>
     var gravityTime: SIMD4<Float>
+    var water: SIMD4<Float>
 }
 
 private enum LiquidRendererError: Error, LocalizedError {
@@ -52,9 +54,13 @@ final class Renderer: NSObject, MTKViewDelegate {
     private let pressure: MTLTexture
     private let pressureScratch: MTLTexture
     private let divergence: MTLTexture
+    private let fallbackBackground: MTLTexture
     private let inputLock = NSLock()
+    private var cameraFrame: CVMetalTexture?
+    private var cameraEnabled = false
     private var gravityDirection = SIMD3<Float>(0.0, -1.0, 0.0)
     private var simulationSpeed: Float = 1.0
+    private var waterTransparency: Float = 0.65
     private var lastFrameTime: CFTimeInterval = 0
     private var elapsedTime: Float = 0
     private var initialized = false
@@ -130,6 +136,15 @@ final class Renderer: NSObject, MTKViewDelegate {
         self.pressureScratch = try makeTexture("Pressure iteration")
         self.divergence = try makeTexture("Velocity divergence")
 
+        let backgroundDescriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1, height: 1, mipmapped: false)
+        backgroundDescriptor.usage = .shaderRead
+        guard let fallbackBackground = device.makeTexture(descriptor: backgroundDescriptor) else {
+            throw LiquidRendererError.missingTexture("fallback background")
+        }
+        var fallbackPixel: [UInt8] = [11, 6, 2, 255]
+        fallbackBackground.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: &fallbackPixel, bytesPerRow: 4)
+        self.fallbackBackground = fallbackBackground
+
         guard let stats = device.makeBuffer(length: MemoryLayout<UInt32>.stride * 3, options: .storageModeShared) else {
             throw LiquidRendererError.missingTexture("volume statistics")
         }
@@ -161,6 +176,25 @@ final class Renderer: NSObject, MTKViewDelegate {
         inputLock.unlock()
     }
 
+    func updateWaterTransparency(_ transparency: Float) {
+        inputLock.lock()
+        waterTransparency = transparency
+        inputLock.unlock()
+    }
+
+    func setCameraEnabled(_ enabled: Bool) {
+        inputLock.lock()
+        cameraEnabled = enabled
+        if !enabled { cameraFrame = nil }
+        inputLock.unlock()
+    }
+
+    func updateCameraFrame(_ frame: CVMetalTexture?) {
+        inputLock.lock()
+        if cameraEnabled { cameraFrame = frame }
+        inputLock.unlock()
+    }
+
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
@@ -174,6 +208,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         inputLock.lock()
         let gravity = gravityDirection
         let speed = simulationSpeed
+        let transparency = waterTransparency
+        let frame = cameraFrame
         inputLock.unlock()
         let dt = frameTime * speed
         elapsedTime += dt
@@ -228,9 +264,18 @@ final class Renderer: NSObject, MTKViewDelegate {
         }
         renderEncoder.setRenderPipelineState(renderPipeline)
         renderEncoder.setFragmentTexture(levelSet, index: 0)
+        let cameraTexture = frame.flatMap { CVMetalTextureGetTexture($0) }
+        renderEncoder.setFragmentTexture(cameraTexture ?? fallbackBackground, index: 1)
+        if let frame {
+            commandBuffer.addCompletedHandler { [frame] _ in
+                _ = frame
+            }
+        }
+        let cameraAspect = cameraTexture.map { Float($0.width) / Float($0.height) } ?? 0
         var renderParameters = RenderParameters(
-            viewport: SIMD4<Float>(Float(view.drawableSize.width), Float(view.drawableSize.height), Float(view.drawableSize.width / max(view.drawableSize.height, 1)), 0),
-            gravityTime: SIMD4<Float>(gravity.x, gravity.y, gravity.z, elapsedTime)
+            viewport: SIMD4<Float>(Float(view.drawableSize.width), Float(view.drawableSize.height), Float(view.drawableSize.width / max(view.drawableSize.height, 1)), cameraAspect),
+            gravityTime: SIMD4<Float>(gravity.x, gravity.y, gravity.z, elapsedTime),
+            water: SIMD4<Float>(transparency, 0, 0, 0)
         )
         renderEncoder.setFragmentBytes(&renderParameters, length: MemoryLayout<RenderParameters>.stride, index: 0)
         renderEncoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
