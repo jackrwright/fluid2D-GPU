@@ -448,7 +448,8 @@ fragment float4 renderLiquid(float4 position [[position]],
     float2 screenUV = position.xy / size;
     float2 ndc = float2((position.x / size.y) * 2.0 - aspect, 1.0 - (position.y / size.y) * 2.0);
     float3 eye = float3(0.0, 0.035, 1.38);
-    float3 ray = normalize(float3(ndc.x * 0.26, ndc.y * 0.26, -1.0));
+    float cameraScale = max(0.26, 0.42 / max(aspect, 0.001));
+    float3 ray = normalize(float3(ndc * cameraScale, -1.0));
 
     float entry = -1.0;
     float t = 0.0;
@@ -525,7 +526,7 @@ fragment float4 renderLiquid(float4 position [[position]],
             // Approximate the camera image as a plane behind the simulated container.
             float planeDistance = (-0.5 - waterExit.z) / outgoing.z;
             float3 backgroundPoint = waterExit + outgoing * max(planeDistance, 0.0);
-            float2 projected = (backgroundPoint.xy - eye.xy) / (eye.z - backgroundPoint.z) / 0.26;
+            float2 projected = (backgroundPoint.xy - eye.xy) / (eye.z - backgroundPoint.z) / cameraScale;
             float2 refractedUV = float2((projected.x / aspect + 1.0) * 0.5, (1.0 - projected.y) * 0.5);
             interior = backgroundColor(camera, refractedUV, params);
         }

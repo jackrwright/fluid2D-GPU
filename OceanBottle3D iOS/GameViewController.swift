@@ -13,9 +13,19 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
     private var controlsVisible = true
     private var controlViews: [UIView] = []
     private var instructionLabels: [UILabel] = []
+    private var lockedInterfaceOrientation: UIInterfaceOrientation?
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        .landscape
+        switch lockedInterfaceOrientation {
+        case .landscapeLeft: return .landscapeLeft
+        case .landscapeRight: return .landscapeRight
+        default: return .landscape
+        }
+    }
+
+    @available(iOS 26.0, *)
+    override var prefersInterfaceOrientationLocked: Bool {
+        lockedInterfaceOrientation != nil
     }
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -74,6 +84,13 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
             orientation = scene.effectiveGeometry.interfaceOrientation
         } else {
             orientation = scene.interfaceOrientation
+        }
+        if lockedInterfaceOrientation == nil, orientation.isLandscape {
+            lockedInterfaceOrientation = orientation
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+            if #available(iOS 26.0, *) {
+                setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+            }
         }
         cameraFeed?.updateOrientation(orientation)
     }
@@ -159,7 +176,7 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         title.setContentCompressionResistancePriority(.required, for: .vertical)
 
         let subtitle = UILabel()
-        subtitle.text = String(localized: "Tilt your iPhone to move the water.", comment: "Instruction for controlling the liquid simulation by tilting the phone.")
+        subtitle.text = String(localized: "Tilt your device to move the water.", comment: "Instruction for controlling the liquid simulation by tilting the device.")
         subtitle.font = .preferredFont(forTextStyle: .subheadline)
         subtitle.adjustsFontForContentSizeCategory = true
         subtitle.textColor = UIColor.white.withAlphaComponent(0.72)
