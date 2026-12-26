@@ -450,7 +450,7 @@ inline float bottleEdge(float3 point, float3 halfSize) {
     float3 gap = halfSize - simulationBoundaryInset - abs(point);
     float secondGap = max(min(gap.x, gap.y), min(max(gap.x, gap.y), gap.z));
     float edge = bottleCornerRadius - simulationBoundaryInset;
-    return 1.0 - smoothstep(edge - 0.002, edge + 0.005, secondGap);
+    return 1.0 - smoothstep(edge - 0.007, edge - 0.002, secondGap);
 }
 inline float3 liquidNormal(texture3d<float, access::sample> phi, float3 p, float3 halfSize) {
     float e = 0.004;
@@ -525,7 +525,7 @@ fragment float4 renderLiquid(float4 position [[position]],
                 else outside = middle;
             }
             float3 exitPoint = eye + ray * (0.5 * (inside + outside));
-            backGlass = float3(0.48, 0.56, 0.58) * bottleEdge(exitPoint, halfSize) * 0.24;
+            backGlass = float3(0.48, 0.56, 0.58) * bottleEdge(exitPoint, halfSize) * 0.15;
         }
     }
 
@@ -613,10 +613,10 @@ fragment float4 renderLiquid(float4 position [[position]],
         float fresnel = pow(1.0 - abs(dot(glassNormal, -ray)), 3.0);
         float reflectedLight = max(dot(reflect(ray, glassNormal), lightDirection), 0.0);
         float glassSpecular = pow(reflectedLight, 32.0) * 0.72 + pow(reflectedLight, 8.0) * 0.45;
-        float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.20;
+        float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.12;
         float frontEdge = bottleEdge(entryPoint, halfSize);
-        float3 glassTint = float3(0.54, 0.65, 0.68) * (fresnel * 0.38 + rim + glassSpecular + frontEdge * 0.22);
-        float edgeGlow = smoothstep(0.6, 1.0, abs(glassNormal.x)) * 0.04;
+        float3 glassTint = float3(0.54, 0.65, 0.68) * (fresnel * 0.38 + rim + glassSpecular + frontEdge * 0.14);
+        float edgeGlow = smoothstep(0.6, 1.0, abs(glassNormal.x)) * 0.025;
         interior += glassTint;
         interior += edgeGlow * float3(0.48, 0.56, 0.58);
     }
