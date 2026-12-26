@@ -328,7 +328,21 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
         slider.addTarget(self, action: #selector(speedChanged(_:)), for: .valueChanged)
 
         let sliderContainer = verticalSliderContainer(for: slider)
-        let stack = UIStackView(arrangedSubviews: [title, sliderContainer])
+        let zoomButton = UIButton(type: .system)
+        zoomButton.setTitle(String(localized: "Fill screen", comment: "Button that enlarges the container to fill the screen."), for: .normal)
+        zoomButton.setTitle(String(localized: "Fit container", comment: "Button that shows the entire container again."), for: .selected)
+        zoomButton.isSelected = true
+        zoomButton.titleLabel?.font = .preferredFont(forTextStyle: .caption1)
+        zoomButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        zoomButton.titleLabel?.numberOfLines = 0
+        zoomButton.titleLabel?.textAlignment = .center
+        zoomButton.tintColor = .white
+        zoomButton.backgroundColor = UIColor.white.withAlphaComponent(0.15)
+        zoomButton.layer.cornerRadius = 8
+        zoomButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        zoomButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        zoomButton.addTarget(self, action: #selector(zoomChanged(_:)), for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [title, sliderContainer, zoomButton])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 4
@@ -371,6 +385,11 @@ final class GameViewController: UIViewController, UIGestureRecognizerDelegate {
     @objc private func speedChanged(_ slider: UISlider) {
         renderer?.updateSimulationSpeed(slider.value)
         updateSpeedAccessibilityValue(slider)
+    }
+
+    @objc private func zoomChanged(_ sender: UIButton) {
+        sender.isSelected.toggle()
+        renderer?.setFillsScreen(sender.isSelected)
     }
 
     private func updateSpeedAccessibilityValue(_ slider: UISlider) {

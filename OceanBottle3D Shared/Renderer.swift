@@ -37,8 +37,6 @@ private enum LiquidRendererError: Error, LocalizedError {
 
 final class Renderer: NSObject, MTKViewDelegate {
     private let gridSize = 40
-    private let domainOrigin = SIMD3<Float>(-0.48, -0.24, -0.24)
-    private let cellSize = SIMD3<Float>(0.96 / 40.0, 0.48 / 40.0, 0.48 / 40.0)
     private let commandQueue: MTLCommandQueue
     private let computePipelines: [String: MTLComputePipelineState]
     private let renderPipeline: MTLRenderPipelineState
@@ -61,6 +59,8 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var gravityDirection = SIMD3<Float>(0.0, -1.0, 0.0)
     private var simulationSpeed: Float = 1.0
     private var waterTransparency: Float = 0.65
+    private var fillsScreen = true
+    private var simulationHalfSize: SIMD3<Float>?
     private var lastFrameTime: CFTimeInterval = 0
     private var elapsedTime: Float = 0
     private var initialized = false
@@ -84,7 +84,7 @@ final class Renderer: NSObject, MTKViewDelegate {
             throw LiquidRendererError.missingShader("default library")
         }
         let computeNames = [
-            "initializeFields", "clearVolumeCounters", "advectVelocity", "extrapolateVelocity",
+            "initializeFields", "resizeFields", "clearVolumeCounters", "advectVelocity", "extrapolateVelocity",
             "computeDivergence", "relaxPressure", "projectVelocity",
             "advectLevelSet", "advectSurfaceParticles", "correctLevelSetWithParticles",
             "reinitializeLevelSet", "countVolume", "correctVolume"
@@ -182,6 +182,12 @@ final class Renderer: NSObject, MTKViewDelegate {
         inputLock.unlock()
     }
 
+    func setFillsScreen(_ enabled: Bool) {
+        inputLock.lock()
+        fillsScreen = enabled
+        inputLock.unlock()
+    }
+
     func setCameraEnabled(_ enabled: Bool) {
         inputLock.lock()
         cameraEnabled = enabled
@@ -201,6 +207,13 @@ final class Renderer: NSObject, MTKViewDelegate {
         guard let drawable = view.currentDrawable,
               let renderPass = view.currentRenderPassDescriptor,
               let commandBuffer = commandQueue.makeCommandBuffer() else { return }
+        let drawableSize = view.drawableSize
+        guard drawableSize.width > 0, drawableSize.height > 0 else { return }
+        let aspect = Float(drawableSize.width / drawableSize.height)
+        let halfSize = SIMD3<Float>(0.215 * max(aspect, 1), 0.215 * max(1 / aspect, 1), 0.215)
+        let domainSize = halfSize * (0.48 / 0.215)
+        let domainOrigin = -domainSize / 2
+        let cellSize = domainSize / Float(gridSize)
 
         let now = CACurrentMediaTime()
         let frameTime: Float = lastFrameTime == 0 ? 1.0 / 60.0 : Float(min(max(now - lastFrameTime, 1.0 / 120.0), 1.0 / 30.0))
@@ -209,6 +222,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         let gravity = gravityDirection
         let speed = simulationSpeed
         let transparency = waterTransparency
+        let zoomed = fillsScreen
         let frame = cameraFrame
         inputLock.unlock()
         let dt = frameTime * speed
@@ -224,6 +238,19 @@ final class Renderer: NSObject, MTKViewDelegate {
         do {
             if !initialized {
                 try encode("initializeFields", textures: [velocity, levelSet, pressure, divergence], parameters: parameters, commandBuffer: commandBuffer, buffers: [volumeStats, surfaceParticles])
+            } else if let previous = simulationHalfSize, previous != halfSize {
+                parameters.misc = SIMD4<Float>(halfSize.x / previous.x, halfSize.y / previous.y, 0, 0)
+                try encode("resizeFields", textures: [velocity, velocityAdvected, pressure], parameters: parameters, commandBuffer: commandBuffer, buffers: [surfaceParticles])
+                guard let blit = commandBuffer.makeBlitCommandEncoder() else {
+                    throw LiquidRendererError.missingCommandEncoder
+                }
+                blit.copy(from: velocityAdvected, sourceSlice: 0, sourceLevel: 0,
+                          sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                          sourceSize: MTLSize(width: gridSize, height: gridSize, depth: gridSize),
+                          to: velocity, destinationSlice: 0, destinationLevel: 0,
+                          destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+                blit.endEncoding()
+                parameters.misc = SIMD4<Float>(repeating: 0)
             }
             for _ in 0..<2 {
                 try encodeVolumeCounterClear(commandBuffer: commandBuffer)
@@ -273,9 +300,9 @@ final class Renderer: NSObject, MTKViewDelegate {
         }
         let cameraAspect = cameraTexture.map { Float($0.width) / Float($0.height) } ?? 0
         var renderParameters = RenderParameters(
-            viewport: SIMD4<Float>(Float(view.drawableSize.width), Float(view.drawableSize.height), Float(view.drawableSize.width / max(view.drawableSize.height, 1)), cameraAspect),
+            viewport: SIMD4<Float>(Float(drawableSize.width), Float(drawableSize.height), aspect, cameraAspect),
             gravityTime: SIMD4<Float>(gravity.x, gravity.y, gravity.z, elapsedTime),
-            water: SIMD4<Float>(transparency, 0, 0, 0)
+            water: SIMD4<Float>(transparency, zoomed ? 1 : 0, halfSize.x, halfSize.y)
         )
         renderEncoder.setFragmentBytes(&renderParameters, length: MemoryLayout<RenderParameters>.stride, index: 0)
         renderEncoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -283,6 +310,7 @@ final class Renderer: NSObject, MTKViewDelegate {
         commandBuffer.present(drawable)
         commandBuffer.commit()
         initialized = true
+        simulationHalfSize = halfSize
     }
 
     private func encodeVolumeCounterClear(commandBuffer: MTLCommandBuffer) throws {

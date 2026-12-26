@@ -16,8 +16,6 @@ struct RenderParams {
 
 constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
 constexpr sampler nearestSampler(coord::normalized, address::clamp_to_edge, filter::nearest);
-constant float3 bottleHalfSize = float3(0.43, 0.215, 0.215);
-
 inline uint gridSize(constant SimParams &p) { return uint(p.domain.w); }
 inline float3 cellUV(uint3 id, uint n) { return (float3(id) + 0.5) / float(n); }
 inline float3 cellWorld(uint3 id, constant SimParams &p) {
@@ -33,10 +31,15 @@ inline float roundedBox(float3 p, float3 halfSize, float radius) {
     float3 q = abs(p) - halfSize + radius;
     return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - radius;
 }
-inline float bottleDistance(float3 p) {
-    return roundedBox(p, bottleHalfSize, 0.018);
+inline float3 simulationHalfSize(constant SimParams &p) {
+    return p.dtCell.yzw * p.domain.w * (0.215 / 0.48);
 }
-inline bool inBottle(float3 p) { return bottleDistance(p) < -0.004; }
+inline float bottleDistance(float3 point, float3 halfSize) {
+    return roundedBox(point, halfSize, 0.018);
+}
+inline bool inBottle(float3 point, constant SimParams &p) {
+    return bottleDistance(point, simulationHalfSize(p)) < -0.004;
+}
 inline float phiAt(texture3d<float, access::sample> phi, uint3 id, uint n) {
     return phi.sample(nearestSampler, cellUV(id, n)).x;
 }
@@ -49,7 +52,7 @@ inline int3 axisOffset(uint axis) {
 }
 inline bool solidCell(int3 id, constant SimParams &p) {
     int n = int(gridSize(p));
-    return any(id < 0) || any(id >= n) || !inBottle(cellWorld(uint3(id), p));
+    return any(id < 0) || any(id >= n) || !inBottle(cellWorld(uint3(id), p), p);
 }
 inline bool liquidCell(texture3d<float, access::sample> phi, int3 id, constant SimParams &p) {
     return !solidCell(id, p) && phiAt(phi, uint3(id), gridSize(p)) > 0.0;
@@ -82,8 +85,8 @@ kernel void initializeFields(texture3d<float, access::write> velocityOut [[textu
     uint n = gridSize(p);
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
-    bool inside = inBottle(world);
-    float phi = -(world.y + 0.07);
+    bool inside = inBottle(world, p);
+    float phi = -(world.y + simulationHalfSize(p).y * (0.07 / 0.215));
     velocityOut.write(float4(0.0), id);
     phiOut.write(float4(phi, 0.0, 0.0, 0.0), id);
     pressureOut.write(float4(0.0), id);
@@ -94,6 +97,23 @@ kernel void initializeFields(texture3d<float, access::write> velocityOut [[textu
     if (inside && phi > 0.0) {
         atomic_fetch_add_explicit(&volumeStats[0], 1, memory_order_relaxed);
     }
+}
+
+kernel void resizeFields(texture3d<float, access::read> velocityIn [[texture(0)]],
+                         texture3d<float, access::write> velocityOut [[texture(1)]],
+                         texture3d<float, access::write> pressureOut [[texture(2)]],
+                         constant SimParams &p [[buffer(0)]],
+                         device float4 *particles [[buffer(1)]],
+                         uint3 id [[thread_position_in_grid]]) {
+    uint n = gridSize(p);
+    if (any(id >= n)) return;
+    float4 velocity = velocityIn.read(id);
+    velocity.xy *= p.misc.xy;
+    velocityOut.write(velocity, id);
+    pressureOut.write(float4(0.0), id);
+    uint base = (id.x + n * (id.y + n * id.z)) * 2;
+    particles[base] = float4(0.0);
+    particles[base + 1] = float4(0.0);
 }
 
 kernel void clearVolumeCounters(device atomic_uint *volumeStats [[buffer(0)]],
@@ -134,7 +154,7 @@ kernel void computeDivergence(texture3d<float, access::sample> velocity [[textur
                               uint3 id [[thread_position_in_grid]]) {
     uint n = gridSize(p);
     if (any(id >= n)) return;
-    if (!inBottle(cellWorld(id, p)) || phiAt(phi, id, n) <= 0.0) {
+    if (!inBottle(cellWorld(id, p), p) || phiAt(phi, id, n) <= 0.0) {
         divergenceOut.write(float4(0.0), id);
         return;
     }
@@ -157,7 +177,7 @@ kernel void relaxPressure(texture3d<float, access::sample> pressure [[texture(0)
     uint n = gridSize(p);
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
-    if (!inBottle(world) || phiAt(phi, id, n) <= 0.0) {
+    if (!inBottle(world, p) || phiAt(phi, id, n) <= 0.0) {
         output.write(float4(0.0), id);
         return;
     }
@@ -170,7 +190,7 @@ kernel void relaxPressure(texture3d<float, access::sample> pressure [[texture(0)
         for (int sign = -1; sign <= 1; sign += 2) {
             uint3 neighbor = clampCell(int3(id) + sign * offset, n);
             float3 neighborWorld = cellWorld(neighbor, p);
-            if (!inBottle(neighborWorld)) continue;
+            if (!inBottle(neighborWorld, p)) continue;
             denominator += weight;
             if (phiAt(phi, neighbor, n) > 0.0) {
                 sum += weight * pressure.sample(nearestSampler, cellUV(neighbor, n)).x;
@@ -254,7 +274,7 @@ kernel void advectLevelSet(texture3d<float, access::sample> velocity [[texture(0
     uint n = gridSize(p);
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
-    if (!inBottle(world)) {
+    if (!inBottle(world, p)) {
         phiOut.write(float4(phiAt(phiIn, id, n), 0.0, 0.0, 0.0), id);
         return;
     }
@@ -284,7 +304,7 @@ kernel void advectSurfaceParticles(texture3d<float, access::sample> velocity [[t
             float3 midpoint = particle.xyz + 0.5 * p.dtCell.x * v;
             float3 movedPosition = particle.xyz + sampleVelocity(velocity, midpoint, p) * p.dtCell.x;
             float movedPhi = samplePhiWorld(phi, movedPosition, p);
-            if (inBottle(movedPosition) && abs(movedPhi) < 3.0 * h &&
+            if (inBottle(movedPosition, p) && abs(movedPhi) < 3.0 * h &&
                 all(abs(movedPosition - world) < p.dtCell.yzw)) {
                 particle.xyz = movedPosition;
             } else {
@@ -292,7 +312,7 @@ kernel void advectSurfaceParticles(texture3d<float, access::sample> velocity [[t
             }
         }
         bool correctSide = side == 0 ? phiHere > 0.0 : phiHere < 0.0;
-        if (particle.w == 0.0 && inBottle(world) && abs(phiHere) < band && correctSide) {
+        if (particle.w == 0.0 && inBottle(world, p) && abs(phiHere) < band && correctSide) {
             particle = float4(world, clamp(abs(phiHere), 0.1 * h, 0.5 * h));
         }
         particles[base + side] = particle;
@@ -308,7 +328,7 @@ kernel void correctLevelSetWithParticles(texture3d<float, access::sample> phiIn 
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
     float value = phiAt(phiIn, id, n);
-    if (!inBottle(world)) {
+    if (!inBottle(world, p)) {
         phiOut.write(float4(value, 0.0, 0.0, 0.0), id);
         return;
     }
@@ -349,7 +369,7 @@ kernel void reinitializeLevelSet(texture3d<float, access::sample> phiIn [[textur
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
     float center = phiIn.sample(nearestSampler, cellUV(id, n)).x;
-    if (!inBottle(world)) {
+    if (!inBottle(world, p)) {
         phiOut.write(float4(center, 0.0, 0.0, 0.0), id);
         return;
     }
@@ -375,7 +395,7 @@ kernel void countVolume(texture3d<float, access::sample> phi [[texture(0)]],
     uint n = gridSize(p);
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
-    if (!inBottle(world)) return;
+    if (!inBottle(world, p)) return;
     float value = phiAt(phi, id, n);
     if (value > 0.0) atomic_fetch_add_explicit(&volumeStats[1], 1, memory_order_relaxed);
     float band = 1.5 * (p.dtCell.y + p.dtCell.z + p.dtCell.w) / 3.0;
@@ -390,8 +410,8 @@ kernel void correctVolume(texture3d<float, access::sample> phiIn [[texture(0)]],
     uint n = gridSize(p);
     if (any(id >= n)) return;
     float3 world = cellWorld(id, p);
-    float3 innerLimit = bottleHalfSize - 2.0 * p.dtCell.yzw;
-    float3 samplePoint = inBottle(world) ? world : clamp(world, -innerLimit, innerLimit);
+    float3 innerLimit = simulationHalfSize(p) - 2.0 * p.dtCell.yzw;
+    float3 samplePoint = inBottle(world, p) ? world : clamp(world, -innerLimit, innerLimit);
     float value = samplePhiWorld(phiIn, samplePoint, p);
     uint target = atomic_load_explicit(&volumeStats[0], memory_order_relaxed);
     uint current = atomic_load_explicit(&volumeStats[1], memory_order_relaxed);
@@ -408,22 +428,23 @@ vertex float4 screenVertex(uint vertexID [[vertex_id]]) {
     return float4(positions[vertexID], 0.0, 1.0);
 }
 
-inline float sampleRenderPhi(texture3d<float, access::sample> phi, float3 world) {
-    float3 uv = (world - float3(-0.48, -0.24, -0.24)) / float3(0.96, 0.48, 0.48);
+inline float sampleRenderPhi(texture3d<float, access::sample> phi, float3 world, float3 halfSize) {
+    float3 domainSize = halfSize * (0.48 / 0.215);
+    float3 uv = world / domainSize + 0.5;
     return phi.sample(linearSampler, uv).x;
 }
-inline float3 bottleNormal(float3 p) {
+inline float3 bottleNormal(float3 p, float3 halfSize) {
     float e = 0.0015;
-    float3 g = float3(bottleDistance(p + float3(e, 0, 0)) - bottleDistance(p - float3(e, 0, 0)),
-                       bottleDistance(p + float3(0, e, 0)) - bottleDistance(p - float3(0, e, 0)),
-                       bottleDistance(p + float3(0, 0, e)) - bottleDistance(p - float3(0, 0, e)));
+    float3 g = float3(bottleDistance(p + float3(e, 0, 0), halfSize) - bottleDistance(p - float3(e, 0, 0), halfSize),
+                       bottleDistance(p + float3(0, e, 0), halfSize) - bottleDistance(p - float3(0, e, 0), halfSize),
+                       bottleDistance(p + float3(0, 0, e), halfSize) - bottleDistance(p - float3(0, 0, e), halfSize));
     return normalize(g);
 }
-inline float3 liquidNormal(texture3d<float, access::sample> phi, float3 p) {
+inline float3 liquidNormal(texture3d<float, access::sample> phi, float3 p, float3 halfSize) {
     float e = 0.004;
-    float3 g = float3(sampleRenderPhi(phi, p + float3(e, 0, 0)) - sampleRenderPhi(phi, p - float3(e, 0, 0)),
-                       sampleRenderPhi(phi, p + float3(0, e, 0)) - sampleRenderPhi(phi, p - float3(0, e, 0)),
-                       sampleRenderPhi(phi, p + float3(0, 0, e)) - sampleRenderPhi(phi, p - float3(0, 0, e)));
+    float3 g = float3(sampleRenderPhi(phi, p + float3(e, 0, 0), halfSize) - sampleRenderPhi(phi, p - float3(e, 0, 0), halfSize),
+                       sampleRenderPhi(phi, p + float3(0, e, 0), halfSize) - sampleRenderPhi(phi, p - float3(0, e, 0), halfSize),
+                       sampleRenderPhi(phi, p + float3(0, 0, e), halfSize) - sampleRenderPhi(phi, p - float3(0, 0, e), halfSize));
     return length(g) > 0.00001 ? -normalize(g) : float3(0.0, 1.0, 0.0);
 }
 
@@ -447,14 +468,23 @@ fragment float4 renderLiquid(float4 position [[position]],
     float aspect = params.viewport.z;
     float2 screenUV = position.xy / size;
     float2 ndc = float2((position.x / size.y) * 2.0 - aspect, 1.0 - (position.y / size.y) * 2.0);
-    float3 eye = float3(0.0, 0.035, 1.38);
-    float cameraScale = max(0.26, 0.42 / max(aspect, 0.001));
+    float3 halfSize = float3(params.water.zw, 0.215);
+    float3 eye = float3(0.0, 0.0, 1.38);
+    float frontDistance = eye.z - halfSize.z;
+    float cameraScale = max((halfSize.y + 0.07) / frontDistance,
+                            (halfSize.x + 0.07) / (frontDistance * aspect));
+    if (params.water.y > 0.5) {
+        // Keep the screen corners inside the container's rounded front face.
+        float horizontalScale = (halfSize.x - 0.025) / (frontDistance * aspect);
+        float verticalScale = (halfSize.y - 0.025) / frontDistance;
+        cameraScale = min(cameraScale, min(horizontalScale, verticalScale));
+    }
     float3 ray = normalize(float3(ndc * cameraScale, -1.0));
 
     float entry = -1.0;
     float t = 0.0;
     for (int i = 0; i < 100; ++i) {
-        float d = bottleDistance(eye + ray * t);
+        float d = bottleDistance(eye + ray * t, halfSize);
         if (abs(d) < 0.0015) { entry = t; break; }
         t += max(d * 0.8, 0.002);
         if (t > 3.0) break;
@@ -464,17 +494,17 @@ fragment float4 renderLiquid(float4 position [[position]],
     }
 
     float3 entryPoint = eye + ray * entry;
-    float3 glassNormal = bottleNormal(entryPoint);
+    float3 glassNormal = bottleNormal(entryPoint, halfSize);
     float exit = entry + 0.01;
     for (int i = 0; i < 100; ++i) {
-        if (bottleDistance(eye + ray * exit) > 0.0015) break;
+        if (bottleDistance(eye + ray * exit, halfSize) > 0.0015) break;
         exit += 0.006;
         if (exit > entry + 1.0) break;
     }
 
     bool waterHit = false;
     float3 waterPoint = entryPoint + ray * 0.006;
-    float phiPrevious = sampleRenderPhi(phi, waterPoint);
+    float phiPrevious = sampleRenderPhi(phi, waterPoint, halfSize);
     bool waterAtGlass = phiPrevious > 0.0;
     if (waterAtGlass) {
         waterHit = true;
@@ -483,13 +513,13 @@ fragment float4 renderLiquid(float4 position [[position]],
         float previousT = marchT;
         for (int i = 0; i < 80 && marchT < exit; ++i) {
             float3 point = eye + ray * marchT;
-            float currentPhi = sampleRenderPhi(phi, point);
+            float currentPhi = sampleRenderPhi(phi, point, halfSize);
             if (currentPhi >= 0.0) {
                 float lo = previousT;
                 float hi = marchT;
                 for (int j = 0; j < 5; ++j) {
                     float mid = 0.5 * (lo + hi);
-                    if (sampleRenderPhi(phi, eye + ray * mid) >= 0.0) hi = mid;
+                    if (sampleRenderPhi(phi, eye + ray * mid, halfSize) >= 0.0) hi = mid;
                     else lo = mid;
                 }
                 waterPoint = eye + ray * (0.5 * (lo + hi));
@@ -503,7 +533,7 @@ fragment float4 renderLiquid(float4 position [[position]],
 
     float3 interior = backgroundColor(camera, screenUV, params);
     if (waterHit) {
-        float3 n = waterAtGlass ? glassNormal : liquidNormal(phi, waterPoint);
+        float3 n = waterAtGlass ? glassNormal : liquidNormal(phi, waterPoint, halfSize);
         if (dot(n, ray) > 0.0) n = -n;
         float3 throughWater = refract(ray, n, 1.0 / 1.333);
         float3 waterExit = waterPoint;
@@ -513,9 +543,9 @@ fragment float4 renderLiquid(float4 position [[position]],
         for (int i = 1; i <= 160; ++i) {
             float distance = float(i) * 0.006;
             float3 point = waterPoint + throughWater * distance;
-            if (bottleDistance(point) >= -0.001 || sampleRenderPhi(phi, point) <= 0.0) {
+            if (bottleDistance(point, halfSize) >= -0.001 || sampleRenderPhi(phi, point, halfSize) <= 0.0) {
                 waterExit = point;
-                exitNormal = bottleDistance(point) >= -0.001 ? bottleNormal(point) : liquidNormal(phi, point);
+                exitNormal = bottleDistance(point, halfSize) >= -0.001 ? bottleNormal(point, halfSize) : liquidNormal(phi, point, halfSize);
                 distanceInWater = distance;
                 foundExit = true;
                 break;
@@ -546,8 +576,8 @@ fragment float4 renderLiquid(float4 position [[position]],
 
     float3 lightDirection = normalize(float3(-0.55, 0.72, 0.65));
     float fresnel = pow(1.0 - abs(dot(glassNormal, -ray)), 3.0);
-    float sideHighlight = exp(-pow((entryPoint.x + 0.37) / 0.018, 2.0)) * 0.45
-                        + exp(-pow((entryPoint.x - 0.37) / 0.014, 2.0)) * 0.34;
+    float sideHighlight = exp(-pow((entryPoint.x + halfSize.x * (0.37 / 0.43)) / 0.018, 2.0)) * 0.45
+                        + exp(-pow((entryPoint.x - halfSize.x * (0.37 / 0.43)) / 0.014, 2.0)) * 0.34;
     float glassSpecular = pow(max(dot(reflect(-lightDirection, glassNormal), -ray), 0.0), 32.0);
     float rim = smoothstep(0.82, 0.98, abs(glassNormal.x)) * 0.45;
     float3 glassTint = float3(0.28, 0.72, 0.81) * (fresnel * 0.38 + sideHighlight + rim + glassSpecular * 0.72);
