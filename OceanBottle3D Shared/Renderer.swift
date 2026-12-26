@@ -35,8 +35,8 @@ private enum LiquidRendererError: Error, LocalizedError {
 
 final class Renderer: NSObject, MTKViewDelegate {
     private let gridSize = 40
-    private let domainOrigin = SIMD3<Float>(-0.24, -0.36, -0.24)
-    private let cellSize = SIMD3<Float>(0.48 / 40.0, 0.72 / 40.0, 0.48 / 40.0)
+    private let domainOrigin = SIMD3<Float>(-0.48, -0.24, -0.24)
+    private let cellSize = SIMD3<Float>(0.96 / 40.0, 0.48 / 40.0, 0.48 / 40.0)
     private let commandQueue: MTLCommandQueue
     private let computePipelines: [String: MTLComputePipelineState]
     private let renderPipeline: MTLRenderPipelineState

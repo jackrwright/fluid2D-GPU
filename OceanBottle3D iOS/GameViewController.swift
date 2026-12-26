@@ -6,6 +6,10 @@ final class GameViewController: UIViewController {
     private let motionManager = CMMotionManager()
     private var renderer: Renderer?
 
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        .landscape
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 0.008, green: 0.025, blue: 0.045, alpha: 1.0)
@@ -39,10 +43,27 @@ final class GameViewController: UIViewController {
                 NSLog("OceanBottle3D motion update failed: %@", error.localizedDescription)
                 return
             }
-            guard let gravity = motion?.gravity else { return }
-            self?.renderer?.updateGravityDirection(
-                SIMD3<Float>(Float(gravity.x), Float(gravity.y), Float(gravity.z))
-            )
+            guard let self, let gravity = motion?.gravity,
+                  let scene = self.view.window?.windowScene else { return }
+            let orientation: UIInterfaceOrientation
+            if #available(iOS 26.0, *) {
+                orientation = scene.effectiveGeometry.interfaceOrientation
+            } else {
+                orientation = scene.interfaceOrientation
+            }
+            guard let direction = Self.gravityDirection(gravity, for: orientation) else { return }
+            self.renderer?.updateGravityDirection(direction)
+        }
+    }
+
+    private static func gravityDirection(_ gravity: CMAcceleration, for orientation: UIInterfaceOrientation) -> SIMD3<Float>? {
+        switch orientation {
+        case .landscapeLeft:
+            return SIMD3<Float>(Float(gravity.y), -Float(gravity.x), Float(gravity.z))
+        case .landscapeRight:
+            return SIMD3<Float>(-Float(gravity.y), Float(gravity.x), Float(gravity.z))
+        default:
+            return nil
         }
     }
 
