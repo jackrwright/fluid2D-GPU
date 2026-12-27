@@ -4,7 +4,7 @@ This iOS experiment implements GPU-based fluid simulations with Metal and MetalK
 
 ## OceanBottle3D iOS
 
-The separate **OceanBottle3D iOS** target replaces the template renderer with a 3D, GPU-based free-surface solver. It uses a 40×40×40 staggered velocity grid, semi-Lagrangian velocity and level-set advection, iterative pressure projection with an air-side zero-pressure boundary, and level-set reinitialization. GPU-managed positive and negative marker particles are advected near the interface and used for particle-level-set corrections; a grid-count correction limits volume drift. A horizontal rectangular volume constrains the liquid, and a Metal ray marcher renders the implicit water surface and glass highlights. Core Motion supplies the changing gravity direction.
+The separate **OceanBottle3D iOS** target replaces the template renderer with a 3D, GPU-based free-surface solver to simulate water in a glass container. It uses a 40×40×40 staggered velocity grid, semi-Lagrangian velocity and level-set advection, iterative pressure projection with an air-side zero-pressure boundary, and level-set reinitialization. GPU-managed positive and negative marker particles are advected near the interface and used for particle-level-set corrections; a grid-count correction limits volume drift. A horizontal rectangular volume constrains the liquid, and a Metal ray marcher renders the implicit water surface and glass highlights. Core Motion supplies the changing gravity direction.
 
 This is an original, simplified Foster–Fedkiw-inspired implementation, not a verbatim reproduction of “Practical Animation of Liquids.” It simplifies particle reseeding, grid resolution, boundary treatment, and rendering, and the rectangular volume uses a stylized optical model.
 
