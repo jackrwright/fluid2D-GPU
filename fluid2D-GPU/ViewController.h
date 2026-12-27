@@ -7,11 +7,11 @@
 //
 
 #import <UIKit/UIKit.h>
-#import <GLKit/GLKit.h>
+#import <MetalKit/MetalKit.h>
 #import "ColorPickerController.h"
-#import "Fluid2DObject.h"
+#import "MetalFluid.h"
 
-@interface ViewController : GLKViewController<fluidObjectDelegate, ColorPickerDelegate, UIAccelerometerDelegate, UIPopoverControllerDelegate, UINavigationControllerDelegate, UIImagePickerControllerDelegate> {
+@interface ViewController : UIViewController<MTKViewDelegate, fluidObjectDelegate, ColorPickerDelegate, UIPopoverControllerDelegate, UINavigationControllerDelegate, UIImagePickerControllerDelegate> {
 	
 	IBOutlet	UISegmentedControl	*fingerState;
 	IBOutlet	UIButton *clearButton;
