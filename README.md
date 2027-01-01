@@ -17,4 +17,3 @@ Select the **OceanBottle3D iOS** scheme to build and run the new target on iPhon
 * [Foster, N., and R. Fedkiw. 2001. “Practical Animation of Liquids.” SIGGRAPH 2001.](https://doi.org/10.1145/383259.383261)
 * [Nguyen, D., R. Fedkiw, and H. W. Jensen. 2002. “Physically Based Modeling and Animation of Fire.” ACM Transactions on Graphics 21(3).](http://dl.acm.org/citation.cfm?id=566643)
 * [Jos Stam. 1999. “Real-Time Fluid Dynamics for Games.”](http://www.intpowertechcorp.com/GDC03.pdf)
-- [Nick Foster and Ronald Fedkiw "Practical Animation of Liquids"](https://graphics.stanford.edu/papers/water/water.pdf)
